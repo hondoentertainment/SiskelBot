@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Move a workspace</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; }
+    main { max-width: 44rem; margin: 0 auto; padding: 1.25rem; }
+    a { color: #93c5fd; }
+    .card { border: 1px solid #334155; border-radius: 10px; padding: 0.9rem 1rem; margin: 0.8rem 0; }
+    label, button, select, input, textarea { font: inherit; }
+    input, select, textarea { background: #020617; color: #e2e8f0; border: 1px solid #334155; border-radius: 6px; padding: 0.35rem 0.5rem; }
+    textarea { width: 100%; min-height: 10rem; }
+    button { border: 0; border-radius: 6px; padding: 0.4rem 0.7rem; color: white; background: #1d4ed8; cursor: pointer; }
+    .detail { color: #94a3b8; }
+    .error { color: #fca5a5; }
+    .ok { color: #86efac; }
+  </style>
+</head>
+<body>
+  <main>
+    <p><a href="/">Back</a> · <a href="/setup.html">Setup</a></p>
+    <h1>Move a workspace</h1>
+    <p class="detail">Export conversations, knowledge, memories, recipes, and settings as a JSON bundle, then import that bundle on this or another SiskelBot install. Secrets and API keys are not included.</p>
+
+    <section class="card">
+      <h2>Export</h2>
+      <label>Workspace <input id="export-ws" value="default" /></label>
+      <p><button type="button" id="export-btn">Download bundle</button></p>
+      <p class="detail" id="export-status"></p>
+    </section>
+
+    <section class="card">
+      <h2>Import</h2>
+      <label>Target workspace <input id="import-ws" value="default" /></label>
+      <label>Strategy
+        <select id="strategy">
+          <option value="merge">Merge</option>
+          <option value="skip">Skip existing</option>
+          <option value="overwrite">Overwrite</option>
+        </select>
+      </label>
+      <p><input type="file" id="bundle-file" accept="application/json,.json" /></p>
+      <textarea id="bundle-text" placeholder="Or paste a bundle JSON"></textarea>
+      <p>
+        <button type="button" id="validate-btn">Validate</button>
+        <button type="button" id="import-btn">Import</button>
+      </p>
+      <p class="detail" id="import-status"></p>
+    </section>
+  </main>
+  <script src="/js/csrf.js"></script>
+  <script>
+    function headers(json) {
+      const h = { Accept: "application/json" };
+      if (json) h["Content-Type"] = "application/json";
+      const key = localStorage.getItem("siskelbot_api_key");
+      if (key) h.Authorization = "Bearer " + key;
+      return h;
+    }
+    function ws(id) {
+      return document.getElementById(id).value.trim() || "default";
+    }
+    async function readBundle() {
+      const file = document.getElementById("bundle-file").files[0];
+      if (file) return JSON.parse(await file.text());
+      const text = document.getElementById("bundle-text").value.trim();
+      if (!text) throw new Error("Choose a bundle file or paste JSON.");
+      return JSON.parse(text);
+    }
+    document.getElementById("export-btn").onclick = async () => {
+      const status = document.getElementById("export-status");
+      status.textContent = "Exporting…";
+      try {
+        const id = ws("export-ws");
+        const res = await fetch("/api/v1/workspace-migration/" + encodeURIComponent(id) + "/export", {
+          headers: headers(false),
+          credentials: "include",
+        });
+        if (!res.ok) throw new Error("Export failed (" + res.status + ")");
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "workspace-" + id + "-migration.json";
+        a.click();
+        URL.revokeObjectURL(url);
+        status.textContent = "Download started.";
+        status.className = "ok";
+      } catch (err) {
+        status.textContent = err.message;
+        status.className = "error";
+      }
+    };
+    document.getElementById("validate-btn").onclick = async () => {
+      const status = document.getElementById("import-status");
+      try {
+        const bundle = await readBundle();
+        const res = await fetch("/api/v1/workspace-migration/validate", {
+          method: "POST",
+          headers: headers(true),
+          credentials: "include",
+          body: JSON.stringify({ bundle }),
+        });
+        const body = await res.json();
+        status.textContent = body.valid ? "Bundle is valid." : (body.errors || []).join("; ");
+        status.className = body.valid ? "ok" : "error";
+      } catch (err) {
+        status.textContent = err.message;
+        status.className = "error";
+      }
+    };
+    document.getElementById("import-btn").onclick = async () => {
+      const status = document.getElementById("import-status");
+      try {
+        const bundle = await readBundle();
+        const id = ws("import-ws");
+        const strategy = document.getElementById("strategy").value;
+        if (strategy === "overwrite" && !confirm("Overwrite replaces conversations, recipes, and knowledge in this workspace. Continue?")) {
+          return;
+        }
+        const res = await fetch("/api/v1/workspace-migration/" + encodeURIComponent(id) + "/import", {
+          method: "POST",
+          headers: headers(true),
+          credentials: "include",
+          body: JSON.stringify({ bundle, strategy }),
+        });
+        const body = await res.json();
+        if (!res.ok) throw new Error(body.error || body.message || "Import failed");
+        status.textContent = "Imported: " + JSON.stringify(body.stats || {});
+        status.className = "ok";
+      } catch (err) {
+        status.textContent = err.message;
+        status.className = "error";
+      }
+    };
+  </script>
+</body>
+</html>

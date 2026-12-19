@@ -286,6 +286,21 @@ Quick start:
 docker compose up -d
 ```
 
+## Workspace migration
+
+Use `/workspace-migrate.html` to download a workspace bundle and import it on another install. The bundle includes conversations, knowledge, memories, recipes, and agent settings. It does not include API keys, BYOK secrets, or webhook signing secrets.
+
+```bash
+curl -o workspace-default.json \
+  http://localhost:3000/api/v1/workspace-migration/default/export
+
+curl -X POST http://localhost:3000/api/v1/workspace-migration/default/import \
+  -H "Content-Type: application/json" \
+  -d "{\"strategy\":\"merge\",\"bundle\":$(cat workspace-default.json)}"
+```
+
+Import strategies: `merge` (default), `skip` (only new ids), `overwrite` (replace those collections).
+
 ## Backup Strategy
 
 ### Automated backups

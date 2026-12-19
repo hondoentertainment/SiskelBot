@@ -24,6 +24,7 @@ import { mountDatasetRoutes } from "./datasets.js";
 import { mountSearchRoutes } from "./search.js";
 import { mountWorkflowRoutes } from "./workflows.js";
 import mountWorkspacesRoutes from "./workspaces.js";
+import { mountWorkspaceMigrationRoutes } from "./workspace-migration.js";
 import { mountConversationRoutes } from "./conversations.js";
 import { mountBillingRoutes } from "./billing.js";
 import { mountPricingRoutes as mountPricingEngineRoutes } from "./pricing-engine.js";
@@ -148,6 +149,7 @@ const mountFunctions = [
   // CORE
   mountCsrfRoutes,
   mountAuthRoutes,
+  mountWorkspaceMigrationRoutes,
   mountChatRoutes,
   mountHealthRoutes,
   mountKnowledgeRoutes,
