@@ -4,19 +4,24 @@
  * PUT /api/v1/cost-budget          — set/clear the workspace cap (admin)
  */
 import { getBudgetStatus, setBudget } from "../lib/cost-budget.js";
+import { callerAuth, requireWorkspaceRead } from "../lib/require-caller.js";
+import { sanitizeWorkspace } from "../lib/storage.js";
 
 export function mountCostBudgetRoutes(app, deps) {
   const { apiRoute, apiError, storageRateLimiter, adminAuth } = deps;
   const limiter = storageRateLimiter || ((req, res, next) => next());
   const admin = adminAuth || ((req, res, next) => next());
+  const auth = callerAuth(deps);
 
   function workspaceOf(req) {
-    return req.headers["x-workspace-id"] || req.query?.workspace || req.body?.workspaceId || "default";
+    return sanitizeWorkspace(req.headers["x-workspace-id"] || req.query?.workspace || req.body?.workspaceId || "default");
   }
 
-  apiRoute("get", "/cost-budget", limiter, async (req, res) => {
+  apiRoute("get", "/cost-budget", limiter, ...auth, async (req, res) => {
     try {
-      const status = await getBudgetStatus(workspaceOf(req));
+      const workspace = workspaceOf(req);
+      if (!(await requireWorkspaceRead(req, res, apiError, workspace))) return;
+      const status = await getBudgetStatus(workspace);
       res.json({ ok: true, budget: status });
     } catch (err) {
       return apiError(res, 500, "INTERNAL_ERROR", err.message);

@@ -73,9 +73,9 @@ test.describe("Replay share flow", () => {
       await expect(scrubber.getByRole("button", { name: /step forward/i })).toBeVisible();
       await expect(scrubber.getByRole("slider", { name: /seek/i })).toBeVisible();
 
-      // No cookies were sent to fetch the replay JSON.
+      // Public replay must not mint a session. The CSRF cookie is not auth.
       const cookies = await anon.cookies();
-      expect(cookies).toEqual([]);
+      expect(cookies.filter((cookie) => cookie.name !== "siskel_csrf")).toEqual([]);
     } finally {
       await anon.close();
     }
