@@ -30,6 +30,7 @@ test("CSP is on by default and enforced in production", () => {
   const prod = buildCspHelmetOptions({}, true);
   assert.equal(prod.reportOnly, false);
   assert.ok(prod.directives["default-src"].includes("'self'"));
+  assert.ok(prod.directives["script-src"].includes("https://esm.sh"));
   assert.equal(buildCspHelmetOptions({ DISABLE_CSP: "1" }, true), false);
 });
 
@@ -121,6 +122,27 @@ test("experimental routes reject unsigned callers when auth is configured", asyn
     .get("/api/v1/cost-budget?workspace=default")
     .set("Authorization", "Bearer k1");
   assert.equal(allowed.status, 200);
+
+  const deployApp = express();
+  deployApp.use(express.json());
+  mountCostBudgetRoutes(deployApp, {
+    apiRoute: mountApi(deployApp),
+    apiError,
+    chatAuth: (req, res, next) => {
+      if (req.headers.authorization === "Bearer deploy-key") {
+        req.authenticatedViaDeploymentKey = true;
+        req.apiKeyId = "deployment";
+        req.userId = "anonymous";
+        return next();
+      }
+      return res.status(401).json({ error: "Authentication required", code: "AUTH_REQUIRED" });
+    },
+    sanitizeWorkspace: (v) => String(v || "default"),
+  });
+  const deployed = await request(deployApp)
+    .get("/api/v1/cost-budget?workspace=default")
+    .set("Authorization", "Bearer deploy-key");
+  assert.equal(deployed.status, 200);
 
   if (prev === undefined) delete process.env.USER_API_KEYS;
   else process.env.USER_API_KEYS = prev;

@@ -267,7 +267,7 @@ CSP is on by default. Production enforces the policy. Other environments send `C
 | `CSP_REPORT_ONLY` | Set to `1` to force report-only. |
 | `DISABLE_CSRF` | Set to `1` to disable CSRF checks on cookie sessions. |
 
-Directives allow: `'self'`, `cdn.jsdelivr.net`, `api.openai.com`, `ws:`, `wss:`, `blob:`, `'unsafe-inline'` for scripts/styles (SPA). Cookie sessions must send `X-CSRF-Token` from `GET /api/v1/csrf`, or call from the same origin.
+Directives allow: `'self'`, `cdn.jsdelivr.net`, `esm.sh`, `api.openai.com`, `ws:`, `wss:`, `blob:`, `'unsafe-inline'` for scripts/styles (SPA). Cookie sessions must send `X-CSRF-Token` from `GET /api/v1/csrf`, or call from the same origin.
 
 ## Prometheus Metrics (Phase 36 / Phase 40)
 
