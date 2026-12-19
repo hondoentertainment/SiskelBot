@@ -198,7 +198,7 @@ Enable developers and teams to build AI-powered workflows with:
 | 71 | Durable agent trajectories — `AGENT_TRAJECTORY_DURABLE`; persist via json-path-store + `agent-trajectories.json` |
 | 72 | RAG v2 — chunking (`KNOWLEDGE_CHUNKING`), `POST /api/v1/knowledge/reindex`, `POST /api/v1/knowledge/fetch` + `KNOWLEDGE_URL_ALLOWLIST`; see `docs/RAG_PIPELINE_V2.md` |
 | 73 | Swarm routing v2 — `lib/swarm-intent-v2.js`; `SWARM_INTENT_MODE=embedding` optional |
-| 74 | Workspace lifecycle — `GET /api/v1/workspaces/:id/export`, `DELETE /api/v1/workspaces/:id` (owner, confirm); `lib/workspace-lifecycle.js` |
+| 74 | Workspace lifecycle — `GET /api/v1/workspaces/:id/export`, `DELETE /api/v1/workspaces/:id` (owner, confirm); `lib/workspace-lifecycle.js`. Full portable bundles: `/workspace-migrate.html` and `/api/v1/workspace-migration/*`. |
 | 75 | API hardening — OpenAPI deprecation policy; idempotency keys on `POST /workspaces`; `examples/sdk-starter.ts` |
 | 76 | Multi-region / HA — operator design note `docs/MULTI_REGION_HA.md` |
 | 77 | Plugin pinning — `PLUGINS_CONFIG_SHA256`; curated `data/plugin-registry.json`; `docs/PLUGINS.md` |

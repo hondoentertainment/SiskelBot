@@ -77,7 +77,7 @@ All items from the original P0–P3 roadmap have been implemented:
 
 14. **Agent memory persistence** — Long-term user/project facts across conversations with consent + management UI (reasoning-memory / agent memory tracks exist — productize).
 
-15. **Workspace migration tooling** — Full export/import of workspace state for portability.
+15. **Workspace migration tooling** — **Landed.** `/workspace-migrate.html` plus `GET/POST /api/v1/workspace-migration/*` export and import conversations, knowledge, memories, recipes, and settings. Secrets stay out of the bundle.
 
 ### P3 — Longer-term / enterprise
 
