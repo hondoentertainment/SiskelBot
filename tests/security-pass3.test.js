@@ -30,7 +30,7 @@ test("CSP is on by default and enforced in production", () => {
   const prod = buildCspHelmetOptions({}, true);
   assert.equal(prod.reportOnly, false);
   assert.ok(prod.directives["default-src"].includes("'self'"));
-  assert.ok(prod.directives["script-src"].includes("https://esm.sh"));
+  assert.equal(prod.directives["script-src"].some((src) => src === "https://esm.sh"), true);
   assert.equal(buildCspHelmetOptions({ DISABLE_CSP: "1" }, true), false);
 });
 
