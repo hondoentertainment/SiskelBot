@@ -299,7 +299,7 @@ curl -X POST http://localhost:3000/api/v1/workspace-migration/default/import \
   -d "{\"strategy\":\"merge\",\"bundle\":$(cat workspace-default.json)}"
 ```
 
-Import strategies: `merge` (default), `skip` (only new ids), `overwrite` (replace those collections).
+Import strategies: `merge` (default), `skip` (only new ids), `overwrite` (replace those collections). Export needs a read-scoped key; import needs a write-scoped key. Bundles larger than the default 100 KiB JSON limit are accepted up to `WORKSPACE_MIGRATION_BODY_LIMIT` (default `8mb`).
 
 ## Backup Strategy
 

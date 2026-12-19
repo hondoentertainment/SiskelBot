@@ -64,6 +64,44 @@ test("migration export and import round-trip a conversation", async () => {
   assert.ok(listed.some((item) => item.id === "conv-migrate-1"));
 });
 
+test("migration validate rejects malformed collection items", async () => {
+  const app = makeApp();
+  const res = await request(app).post("/api/v1/workspace-migration/validate").send({
+    bundle: {
+      version: "2.0",
+      exportedAt: new Date().toISOString(),
+      workspace: { id: "default" },
+      conversations: [null],
+    },
+  });
+  assert.equal(res.status, 400);
+  assert.equal(res.body.valid, false);
+});
+
+test("read-only API keys cannot import a workspace bundle", async () => {
+  const app = express();
+  app.use(express.json());
+  mountWorkspaceMigrationRoutes(app, {
+    apiRoute: (method, path, ...handlers) => app[method](`/api/v1${path}`, ...handlers),
+    apiError: (res, status, code, message) => res.status(status).json({ error: message, code }),
+    logRequest: (_req, _res, next) => next(),
+    sanitizeWorkspace: (value) => storage.sanitizeWorkspace(value),
+    userAuth: (req, _res, next) => {
+      req.userId = "anonymous";
+      req.apiKeyScopes = ["read"];
+      next();
+    },
+    requireScope: (scope) => (req, res, next) => {
+      if ((req.apiKeyScopes || []).includes(scope)) return next();
+      return res.status(403).json({ error: "Insufficient permissions", code: "SCOPE_REQUIRED" });
+    },
+  });
+  const denied = await request(app)
+    .post("/api/v1/workspace-migration/default/import")
+    .send({ bundle: { version: "2.0", exportedAt: "x", workspace: { id: "default" } }, strategy: "overwrite" });
+  assert.equal(denied.status, 403);
+});
+
 test("migration validate rejects a bundle without a version", async () => {
   const app = makeApp();
   const res = await request(app).post("/api/v1/workspace-migration/validate").send({

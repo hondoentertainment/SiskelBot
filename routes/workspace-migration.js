@@ -21,13 +21,16 @@ export function mountWorkspaceMigrationRoutes(app, deps) {
     logRequest,
     sanitizeWorkspace,
     storageRateLimiter,
+    requireScope,
   } = deps;
 
   const limiter = storageRateLimiter || ((_req, _res, next) => next());
   const auth = callerAuth(deps);
   const log = logRequest || ((_req, _res, next) => next());
+  const readScope = typeof requireScope === "function" ? requireScope("read") : (_req, _res, next) => next();
+  const writeScope = typeof requireScope === "function" ? requireScope("write") : (_req, _res, next) => next();
 
-  apiRoute("get", "/workspace-migration/:id/export", limiter, ...auth, log, async (req, res) => {
+  apiRoute("get", "/workspace-migration/:id/export", limiter, ...auth, readScope, log, async (req, res) => {
     try {
       const workspaceId = sanitizeWorkspace(req.params.id);
       if (!(await requireWorkspaceRead(req, res, apiError, workspaceId))) return;
@@ -46,7 +49,7 @@ export function mountWorkspaceMigrationRoutes(app, deps) {
     }
   });
 
-  apiRoute("post", "/workspace-migration/:id/import", limiter, ...auth, log, async (req, res) => {
+  apiRoute("post", "/workspace-migration/:id/import", limiter, ...auth, writeScope, log, async (req, res) => {
     try {
       const workspaceId = sanitizeWorkspace(req.params.id);
       if (!(await requireWorkspaceWrite(req, res, apiError, workspaceId))) return;
@@ -67,18 +70,26 @@ export function mountWorkspaceMigrationRoutes(app, deps) {
     }
   });
 
-  apiRoute("post", "/workspace-migration/validate", limiter, ...auth, async (req, res) => {
-    const bundle = req.body?.bundle || req.body;
-    const result = validateBundle(bundle);
-    res.status(result.valid ? 200 : 400).json(result);
+  apiRoute("post", "/workspace-migration/validate", limiter, ...auth, readScope, async (req, res) => {
+    try {
+      const bundle = req.body?.bundle || req.body;
+      const result = validateBundle(bundle);
+      res.status(result.valid ? 200 : 400).json(result);
+    } catch (err) {
+      return apiError(res, 400, "INVALID_INPUT", err.message || "Invalid bundle");
+    }
   });
 
-  apiRoute("post", "/workspace-migration/diff", limiter, ...auth, async (req, res) => {
-    const left = req.body?.left;
-    const right = req.body?.right;
-    if (!left || !right) {
-      return apiError(res, 400, "INVALID_INPUT", "left and right bundles are required");
+  apiRoute("post", "/workspace-migration/diff", limiter, ...auth, readScope, async (req, res) => {
+    try {
+      const left = req.body?.left;
+      const right = req.body?.right;
+      if (!left || !right) {
+        return apiError(res, 400, "INVALID_INPUT", "left and right bundles are required");
+      }
+      res.json(diffWorkspaces(left, right));
+    } catch (err) {
+      return apiError(res, 400, "INVALID_INPUT", err.message || "Invalid bundle");
     }
-    res.json(diffWorkspaces(left, right));
   });
 }
