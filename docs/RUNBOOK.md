@@ -222,7 +222,7 @@ On `SIGTERM` or `SIGINT`:
 
 ### Security headers
 
-Helmet middleware adds: `X-Content-Type-Options`, `X-Frame-Options`, `X-XSS-Protection`; `Strict-Transport-Security` in production. CSP disabled by default (SPA may use inline scripts).
+Helmet middleware adds: `X-Content-Type-Options`, `X-Frame-Options`, `X-XSS-Protection`; `Strict-Transport-Security` in production. CSP is on by default. Cookie-authenticated mutating requests also go through CSRF checks.
 
 | Variable | Default | Notes |
 |----------|---------|-------|
@@ -257,14 +257,17 @@ On Vercel: probes work; graceful shutdown and WebSocket do not apply.
 
 ## Phase 35: Content Security Policy (CSP)
 
-CSP header in production when `ENABLE_CSP=1`. Report-only by default to avoid breaking SPA; set `CSP_ENFORCE=1` to enforce after validation.
+CSP is on by default. Production enforces the policy. Other environments send `Content-Security-Policy-Report-Only` unless `CSP_ENFORCE=1`. Set `DISABLE_CSP=1` or `ENABLE_CSP=0` to turn it off. `CSP_REPORT_ONLY=1` keeps production in report-only while you validate a change.
 
 | Variable | Notes |
 |----------|-------|
-| `ENABLE_CSP` | Set to `1` in production to add CSP. Requires `NODE_ENV=production`. |
-| `CSP_ENFORCE` | Set to `1` to enforce (block violations). Default: report-only. |
+| `DISABLE_CSP` | Set to `1` to disable CSP. |
+| `ENABLE_CSP` | Set to `0` to disable CSP (legacy opt-out). Unset means on. |
+| `CSP_ENFORCE` | Set to `1` to enforce outside production. Set to `0` to keep production report-only. |
+| `CSP_REPORT_ONLY` | Set to `1` to force report-only. |
+| `DISABLE_CSRF` | Set to `1` to disable CSRF checks on cookie sessions. |
 
-Directives allow: `'self'`, `cdn.jsdelivr.net`, `api.openai.com`, `ws:`, `wss:`, `'unsafe-inline'` for scripts/styles (SPA).
+Directives allow: `'self'`, `cdn.jsdelivr.net`, `api.openai.com`, `ws:`, `wss:`, `blob:`, `'unsafe-inline'` for scripts/styles (SPA). Cookie sessions must send `X-CSRF-Token` from `GET /api/v1/csrf`, or call from the same origin.
 
 ## Prometheus Metrics (Phase 36 / Phase 40)
 

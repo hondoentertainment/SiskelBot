@@ -15,6 +15,7 @@
  */
 
 // CORE
+import { mountCsrfRoutes } from "./csrf.js";
 import mountAuthRoutes from "./auth.js";
 import mountChatRoutes from "./chat.js";
 import mountHealthRoutes from "./health.js";
@@ -145,6 +146,7 @@ import { mountV2Routes } from "./v2/index.js";
 
 const mountFunctions = [
   // CORE
+  mountCsrfRoutes,
   mountAuthRoutes,
   mountChatRoutes,
   mountHealthRoutes,
