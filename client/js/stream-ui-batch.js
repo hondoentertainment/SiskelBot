@@ -5,18 +5,18 @@
 (function (global) {
   function createRafBatcher() {
     let scheduled = false;
-    var pending = null;
+    var pending = [];
     return function batch(fn) {
-      pending = fn;
+      pending.push(fn);
       if (!scheduled) {
         scheduled = true;
         requestAnimationFrame(function () {
           scheduled = false;
-          var cb = pending;
-          pending = null;
-          if (cb) {
+          var cbs = pending;
+          pending = [];
+          for (var i = 0; i < cbs.length; i++) {
             try {
-              cb();
+              cbs[i]();
             } catch (_) {}
           }
         });

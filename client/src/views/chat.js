@@ -9,12 +9,18 @@
  */
 
 import { renderChatSignals } from "./inspector-content.js";
+import { viewStylesheetHref } from "./view-css.js";
 
 const DEFAULT_API_BASE = "/api/v1";
 const DEFAULT_WORKSPACE = "default";
-const MODEL_OPTIONS = ["gpt-4o-mini", "gpt-4o", "llama3.1"];
+const MODEL_OPTIONS = ["llama3.2", "llama3.1", "gpt-4o-mini", "gpt-4o"];
+const STARTER_PROMPTS = [
+  "What can you help me with?",
+  "Summarize the documents in this workspace.",
+  "Help me plan my next task in three steps.",
+];
 const MODEL_STORAGE_KEY = "siskelbot:chat:model";
-const CSS_HREF = new URL("./chat.css", import.meta.url).href;
+const CSS_HREF = viewStylesheetHref(import.meta.url, "chat.css");
 
 function pushChatSignalsToInspector(signals) {
   try {
@@ -182,7 +188,7 @@ function h(tag, attrs, ...children) {
       const v = attrs[k];
       if (v == null || v === false) continue;
       if (k === "class") el.className = v;
-      else if (k === "onclick" || k === "onkeydown" || k === "oninput" || k === "onchange" || k === "onscroll") {
+      else if (k.startsWith("on") && typeof v === "function") {
         el.addEventListener(k.slice(2), v);
       } else el.setAttribute(k, v);
     }
@@ -215,6 +221,8 @@ export default function mount(el, ctx = {}) {
     autoScroll: true,
     model: readModel(),
     requestId: null,
+    notesUsed: [],
+    availableNotes: [],
   };
   let rtUnsub = null;
 
@@ -243,12 +251,14 @@ export default function mount(el, ctx = {}) {
   const textarea = h("textarea", {
     class: "sb-chat-input",
     rows: "2",
-    placeholder: "Type a message… (Cmd/Ctrl+Enter to send)",
+    placeholder: "Ask anything. Enter to send, Shift+Enter for a new line.",
     onkeydown: onComposerKey,
   });
   const sendBtn = h("button", { class: "sb-btn sb-btn-primary", type: "submit" }, "Send");
   const composerRow = h("div", { class: "sb-chat-composer-row" }, textarea, sendBtn);
+  const notesHint = h("div", { class: "sb-chat-notes-hint", hidden: "hidden" });
   composer.appendChild(modelPicker);
+  composer.appendChild(notesHint);
   composer.appendChild(composerRow);
   main.appendChild(messagesEl);
   main.appendChild(composer);
@@ -258,7 +268,13 @@ export default function mount(el, ctx = {}) {
 
   // Initial load
   loadConversations().catch((err) => renderError("Failed to load conversations: " + err.message));
+  loadNotesForPrompt("").then((notes) => {
+    state.availableNotes = notes.titles;
+    updateNotesHint();
+    if (state.messages.length === 0) renderMessages();
+  }).catch(() => {});
   renderMessages();
+  textarea.focus();
 
   // ── event handlers ─────────────────────────────────────────────
 
@@ -283,7 +299,7 @@ export default function mount(el, ctx = {}) {
   }
 
   function onComposerKey(e) {
-    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
       composer.requestSubmit();
     }
@@ -302,8 +318,9 @@ export default function mount(el, ctx = {}) {
     state.streaming = true;
     sendBtn.disabled = true;
     try {
+      await ensureConversation(text);
       await streamCompletion(assistant);
-      // Reload canonical ids from server.
+      await saveConversation();
       await loadConversations();
       if (state.currentId) await loadMessages(state.currentId, { quiet: true });
     } catch (err) {
@@ -312,6 +329,48 @@ export default function mount(el, ctx = {}) {
     } finally {
       state.streaming = false;
       sendBtn.disabled = false;
+    }
+  }
+
+  function conversationTitle() {
+    const first = state.messages.find((m) => m && m.role === "user" && typeof m.content === "string");
+    const text = (first?.content || "").trim();
+    return text ? text.slice(0, 60) : "Untitled";
+  }
+
+  async function ensureConversation(firstUserText) {
+    if (state.currentId) return state.currentId;
+    try {
+      const created = await jsonFetch(`${apiBase}/conversations`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: String(firstUserText || "").trim().slice(0, 60) || "Untitled",
+          messages: [],
+          workspace,
+        }),
+      });
+      if (created && created.id) state.currentId = created.id;
+    } catch {
+      /* chat still works if persistence is unavailable */
+    }
+    return state.currentId;
+  }
+
+  async function saveConversation() {
+    if (!state.currentId) return;
+    try {
+      await jsonFetch(`${apiBase}/conversations/${encodeURIComponent(state.currentId)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: conversationTitle(),
+          messages: state.messages.map((m) => ({ role: m.role, content: m.content })),
+          workspace,
+        }),
+      });
+    } catch {
+      /* keep the in-memory transcript if save fails */
     }
   }
 
@@ -369,10 +428,19 @@ export default function mount(el, ctx = {}) {
         ? globalThis.crypto.randomUUID()
         : `req-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     state.requestId = requestId;
+    const history = state.messages
+      .filter((m) => m !== assistantMsg)
+      .map((m) => ({ role: m.role, content: m.content }));
+    const lastUser = [...history].reverse().find((m) => m.role === "user");
+    const notes = await loadNotesForPrompt(typeof lastUser?.content === "string" ? lastUser.content : "");
+    state.notesUsed = notes.titles;
     const body = {
-      messages: state.messages
-        .filter((m) => m !== assistantMsg)
-        .map((m) => ({ role: m.role, content: m.content })),
+      messages: notes.block
+        ? [{
+            role: "system",
+            content: "Answer using the documents below when they help. When you use a document, cite its title in square brackets, for example [Team notes].\n\nDocuments:\n" + notes.block,
+          }, ...history]
+        : history,
       model: state.model,
       stream: true,
       workspace,
@@ -438,6 +506,45 @@ export default function mount(el, ctx = {}) {
     } finally {
       finalize();
     }
+  }
+
+  async function loadNotesForPrompt(query) {
+    const titles = [];
+    const parts = [];
+    try {
+      const data = await jsonFetch(`${apiBase}/context?workspace=${encodeURIComponent(workspace)}`);
+      const items = Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : [];
+      for (const doc of items) {
+        const title = String(doc?.title || "Untitled").trim() || "Untitled";
+        const content = String(doc?.content || "").trim();
+        if (!content) continue;
+        titles.push(title);
+        parts.push(`Title: ${title}\n${content}`);
+      }
+    } catch { /* chat still works without notes */ }
+    if (query && String(query).trim()) {
+      try {
+        const params = new URLSearchParams({ q: String(query).trim(), workspace });
+        const res = await fetch(`/api/knowledge/search?${params}`, { credentials: "same-origin" });
+        const data = res.ok ? await res.json() : null;
+        const snippets = [];
+        const seen = new Set();
+        for (const s of Array.isArray(data?.snippets) ? data.snippets : []) {
+          const key = `${String(s?.title || "").trim().toLowerCase()}\n${String(s?.snippet || "")}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          snippets.push(s);
+        }
+        if (snippets.length) {
+          const snippetBlock = snippets.slice(0, 5).map((s) => (s.title ? `[${s.title}] ` : "") + (s.snippet || "")).join("\n\n");
+          if (snippetBlock.trim()) parts.unshift("Relevant notes:\n\n" + snippetBlock);
+          for (const s of snippets) {
+            if (s?.title && !titles.includes(s.title)) titles.push(s.title);
+          }
+        }
+      } catch { /* keyword snippets are optional */ }
+    }
+    return { titles, block: parts.join("\n\n") };
   }
 
   function extractDelta(payload) {
@@ -509,11 +616,53 @@ export default function mount(el, ctx = {}) {
     renderConvList();
   }
 
+  function updateNotesHint() {
+    const titles = (state.notesUsed && state.notesUsed.length) ? state.notesUsed : state.availableNotes;
+    if (!titles || !titles.length) {
+      notesHint.hidden = true;
+      notesHint.textContent = "";
+      return;
+    }
+    notesHint.hidden = false;
+    notesHint.textContent = "Using documents: " + titles.slice(0, 4).join(", ");
+  }
+
   function renderMessages() {
+    updateNotesHint();
     messagesEl.innerHTML = "";
     if (state.messages.length === 0) {
-      messagesEl.appendChild(h("div", { class: "sb-chat-placeholder" },
-        "Start a new conversation by typing below."));
+      const noteCount = Array.isArray(state.availableNotes) ? state.availableNotes.length : 0;
+      const emptyCopy = noteCount === 1
+        ? "1 document is ready. Ask a question about it."
+        : noteCount > 1
+          ? noteCount + " documents are ready. Ask a question about them."
+          : "Type a question below. Add a document if you want answers that cite your notes.";
+      const empty = h("div", { class: "sb-chat-empty" },
+        h("h2", { class: "sb-chat-empty-title" }, "Ask SiskelBot"),
+        h("p", { class: "sb-chat-empty-copy" }, emptyCopy),
+      );
+      const starters = h("div", { class: "sb-chat-starters" });
+      for (const prompt of STARTER_PROMPTS) {
+        starters.appendChild(h("button", {
+          class: "sb-chat-starter",
+          type: "button",
+          onclick: () => {
+            textarea.value = prompt;
+            composer.requestSubmit();
+          },
+        }, prompt));
+      }
+      empty.appendChild(starters);
+      empty.appendChild(h("button", {
+        class: "sb-chat-starter sb-chat-add-doc",
+        type: "button",
+        onclick: () => {
+          const nav = globalThis.SiskelbotShell?.router;
+          if (nav && typeof nav.navigate === "function") nav.navigate("/knowledge");
+          else location.assign("/app/knowledge");
+        },
+      }, "Add a document"));
+      messagesEl.appendChild(empty);
       return;
     }
     for (const m of state.messages) {
@@ -522,6 +671,19 @@ export default function mount(el, ctx = {}) {
       body.innerHTML = renderMarkdown(m.content || "");
       bubble.appendChild(h("div", { class: "sb-chat-msg-role" }, m.role));
       bubble.appendChild(body);
+      if (m.role === "assistant" && m.content) {
+        bubble.appendChild(h("button", {
+          class: "sb-btn sb-btn-ghost sb-chat-copy",
+          type: "button",
+          onclick: async (ev) => {
+            try {
+              await navigator.clipboard.writeText(m.content);
+              ev.currentTarget.textContent = "Copied";
+              setTimeout(() => { ev.currentTarget.textContent = "Copy"; }, 1200);
+            } catch { /* clipboard may be blocked */ }
+          },
+        }, "Copy"));
+      }
       messagesEl.appendChild(bubble);
     }
     if (state.autoScroll) messagesEl.scrollTop = messagesEl.scrollHeight;

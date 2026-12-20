@@ -57,7 +57,7 @@
     "speakNew": "Neue Antworten vorlesen",
     "template": "Vorlage",
     "systemPrompt": "Systemanweisungen (optional oder Vorlage wählen)",
-    "shortcutHint": "Shortcut: Strg/Cmd + Enter zum Senden",
+    "shortcutHint": "Enter zum Senden · Umschalt+Enter für eine neue Zeile",
     "ready": "Bereit"
   },
   "toolbar": {

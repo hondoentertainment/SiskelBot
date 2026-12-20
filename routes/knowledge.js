@@ -33,6 +33,8 @@ export default function mountKnowledgeRoutes(app, deps) {
     knowledgeSemanticSearch,
     knowledgeList,
     reindexKnowledgeEmbeddingsInWorkspace,
+    compactDuplicateTitles,
+    removeDocumentsByTitle,
     // embeddings
     embed,
     embedBatch,
@@ -94,6 +96,7 @@ export default function mountKnowledgeRoutes(app, deps) {
         const workspace = sanitizeWorkspace(body.workspace);
         const title = typeof body.title === "string" ? body.title.trim().slice(0, 200) : undefined;
         const computeEmbedding = body.computeEmbedding === true;
+        const replaceByTitle = body.replaceByTitle === true || body.versioned === true;
 
         if (typeof text !== "string") {
           return apiError(res, 400, "INVALID_INPUT", "text is required", "Send { text: string, workspace?: string, title?: string, computeEmbedding?: boolean } in the request body.");
@@ -113,7 +116,7 @@ export default function mountKnowledgeRoutes(app, deps) {
         if (computeEmbedding && embeddingsAvailable()) {
           embedding = await embed(text.trim());
         }
-        const result = await indexDocument({ text, workspace, title, embedding });
+        const result = await indexDocument({ text, workspace, title, embedding, replaceByTitle, versioned: body.versioned === true });
         if (result.error) {
           return res.status(400).json({ error: result.error, code: result.code, hint: result.hint });
         }
@@ -158,9 +161,9 @@ export default function mountKnowledgeRoutes(app, deps) {
     }
   });
 
-  apiRoute("get", "/knowledge/status", requireScope("read"), logRequest, (req, res) => {
+  apiRoute("get", "/knowledge/status", requireScope("read"), logRequest, async (req, res) => {
     const workspace = String(req.query.workspace || "default").trim();
-    const result = knowledgeList({ workspace });
+    const result = await knowledgeList({ workspace });
     if (result.error) {
       return apiError(res, 400, result.code || "INVALID_INPUT", result.error, result.hint || "");
     }
@@ -170,16 +173,45 @@ export default function mountKnowledgeRoutes(app, deps) {
     });
   });
 
-  apiRoute("get", "/knowledge/list", requireScope("read"), logRequest, (req, res) => {
+  apiRoute("get", "/knowledge/list", requireScope("read"), logRequest, async (req, res) => {
     try {
       const workspace = sanitizeWorkspace(req.query?.workspace);
-      const result = knowledgeList({ workspace });
+      const result = await knowledgeList({ workspace });
       if (result.error) {
         return res.status(400).json({ error: result.error, code: result.code, hint: result.hint });
       }
       res.json(result);
     } catch (err) {
       console.error("Knowledge list error:", err.message);
+      return apiError(res, 500, "INTERNAL_ERROR", err.message, "See docs/RUNBOOK.md for troubleshooting.");
+    }
+  });
+
+  apiRoute("post", "/knowledge/compact", knowledgeIndexRateLimiter, requireScope("write"), logRequest, async (req, res) => {
+    try {
+      const workspace = sanitizeWorkspace(req.body?.workspace || req.query?.workspace);
+      const result = await compactDuplicateTitles({ workspace });
+      if (result.error) {
+        return apiError(res, 400, result.code || "INVALID_INPUT", result.error, result.hint || "");
+      }
+      res.json(result);
+    } catch (err) {
+      console.error("Knowledge compact error:", err.message);
+      return apiError(res, 500, "INTERNAL_ERROR", err.message, "See docs/RUNBOOK.md for troubleshooting.");
+    }
+  });
+
+  apiRoute("delete", "/knowledge", knowledgeIndexRateLimiter, requireScope("write"), logRequest, async (req, res) => {
+    try {
+      const workspace = sanitizeWorkspace(req.query?.workspace || req.body?.workspace);
+      const title = typeof req.query?.title === "string" ? req.query.title : req.body?.title;
+      const result = await removeDocumentsByTitle({ workspace, title });
+      if (result.error) {
+        return apiError(res, 400, result.code || "INVALID_INPUT", result.error, result.hint || "");
+      }
+      res.json(result);
+    } catch (err) {
+      console.error("Knowledge delete error:", err.message);
       return apiError(res, 500, "INTERNAL_ERROR", err.message, "See docs/RUNBOOK.md for troubleshooting.");
     }
   });

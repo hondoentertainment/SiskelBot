@@ -1,4 +1,4 @@
-const CACHE_NAME = "siskelbot-v2";
+const CACHE_NAME = "siskelbot-v3";
 const CONVOS_CACHE_NAME = "siskelbot-convos-v1";
 const CONVOS_PATH = "/__siskelbot-offline-convos__";
 const APP_ASSETS = [
@@ -17,6 +17,17 @@ const CDN_ASSETS = [
   "https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js",
   "https://cdn.jsdelivr.net/npm/marked/marked.min.js"
 ];
+
+function isLiveDataRequest(url) {
+  const path = url.pathname;
+  return (
+    path.startsWith("/api/") ||
+    path.startsWith("/v1/") ||
+    path.startsWith("/health") ||
+    path.startsWith("/metrics") ||
+    path === "/sw.js"
+  );
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
@@ -79,13 +90,36 @@ self.addEventListener("fetch", (event) => {
   }
   if (request.method !== "GET") return;
 
+  const url = new URL(request.url);
+  if (url.origin === self.location.origin && isLiveDataRequest(url)) {
+    event.respondWith(fetch(request));
+    return;
+  }
+
   event.respondWith((async () => {
-    const cached = await caches.match(request, { ignoreSearch: true });
+    if (request.mode === "navigate") {
+      try {
+        const fresh = await fetch(request);
+        if (fresh.ok && url.origin === self.location.origin) {
+          const cache = await caches.open(CACHE_NAME);
+          cache.put(request, fresh.clone());
+        }
+        return fresh;
+      } catch (error) {
+        const cachedNav = await caches.match(request);
+        if (cachedNav) return cachedNav;
+        const fallback = await caches.match("/");
+        if (fallback) return fallback;
+        throw error;
+      }
+    }
+
+    const cached = await caches.match(request);
     if (cached) return cached;
 
     try {
       const response = await fetch(request);
-      if (request.url.startsWith(self.location.origin)) {
+      if (request.url.startsWith(self.location.origin) && response.ok) {
         const cache = await caches.open(CACHE_NAME);
         cache.put(request, response.clone());
       }

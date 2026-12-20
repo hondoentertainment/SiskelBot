@@ -113,3 +113,35 @@ await test("clearKnowledgeSearchCache does not throw", async () => {
   clearKnowledgeSearchCache();
   clearKnowledgeSearchCache("default");
 });
+
+await test("indexDocument replaceByTitle keeps one document per title", async () => {
+  const { indexDocument, list } = await import("../lib/knowledge-store.js");
+  await indexDocument({ text: "first parking note", workspace: "replace-title", title: "Parking", dataDir: tempDir });
+  await indexDocument({ text: "updated parking note", workspace: "replace-title", title: "Parking", dataDir: tempDir, replaceByTitle: true });
+  const result = await list({ workspace: "replace-title", dataDir: tempDir });
+  assert.equal(result.items.length, 1);
+  assert.equal(result.items[0].title, "Parking");
+});
+
+await test("compactDuplicateTitles keeps the newest document per title", async () => {
+  const { indexDocument, list, compactDuplicateTitles } = await import("../lib/knowledge-store.js");
+  await indexDocument({ text: "older hours", workspace: "compact-title", title: "Office hours", dataDir: tempDir });
+  await indexDocument({ text: "newer hours", workspace: "compact-title", title: "Office hours", dataDir: tempDir });
+  const before = await list({ workspace: "compact-title", dataDir: tempDir });
+  assert.equal(before.items.length, 2);
+  const compacted = await compactDuplicateTitles({ workspace: "compact-title", dataDir: tempDir });
+  assert.equal(compacted.removed, 1);
+  const after = await list({ workspace: "compact-title", dataDir: tempDir });
+  assert.equal(after.items.length, 1);
+});
+
+await test("removeDocumentsByTitle deletes matching indexed documents", async () => {
+  const { indexDocument, list, removeDocumentsByTitle } = await import("../lib/knowledge-store.js");
+  await indexDocument({ text: "visitor parking", workspace: "remove-title", title: "Parking", dataDir: tempDir });
+  await indexDocument({ text: "team notes", workspace: "remove-title", title: "Team notes", dataDir: tempDir });
+  const removed = await removeDocumentsByTitle({ workspace: "remove-title", title: "Parking", dataDir: tempDir });
+  assert.equal(removed.removed, 1);
+  const result = await list({ workspace: "remove-title", dataDir: tempDir });
+  assert.equal(result.items.length, 1);
+  assert.equal(result.items[0].title, "Team notes");
+});

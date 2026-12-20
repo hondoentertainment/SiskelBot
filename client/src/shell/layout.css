@@ -90,6 +90,16 @@ summary:focus-visible,
   z-index: 10;
 }
 .sb-brand { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; }
+.sb-header-nav-toggle {
+  display: none;
+  background: transparent;
+  border: 1px solid var(--sb-border);
+  color: var(--sb-text);
+  border-radius: 6px;
+  padding: 0.35rem 0.6rem;
+  cursor: pointer;
+  font: inherit;
+}
 .sb-brand-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--sb-accent); display: inline-block; }
 .sb-workspace-switcher {
   background: var(--sb-bg);
@@ -107,7 +117,7 @@ summary:focus-visible,
   flex: 1;
   min-width: 0;
   max-width: 640px;
-  display: inline-flex;
+  display: none;
   align-items: center;
   gap: 0.5rem;
   padding: 0.45rem 0.75rem;
@@ -194,6 +204,11 @@ summary:focus-visible,
   overflow: auto;
   padding: 1.25rem 1.5rem;
   background: var(--sb-bg);
+  min-height: 0;
+}
+.sb-main:has(.sb-chat) {
+  padding: 0;
+  overflow: hidden;
 }
 .sb-view {
   max-width: 1100px;
@@ -321,6 +336,8 @@ summary:focus-visible,
 
 /* Tablet / small laptop: collapse grid to single column, overlay nav and inspector. */
 @media (max-width: 900px) {
+  .sb-header-nav-toggle { display: inline-flex; align-items: center; justify-content: center; }
+  .sb-header-search { display: none; }
   .sb-shell,
   .sb-shell.is-nav-collapsed,
   .sb-shell.is-inspector-collapsed,

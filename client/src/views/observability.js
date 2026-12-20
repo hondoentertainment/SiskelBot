@@ -19,10 +19,12 @@
  * without JSDOM.
  */
 
+import { viewStylesheetHref } from "./view-css.js";
+
 const DEFAULT_API_BASE = "/api/v1";
 const DEFAULT_POLL_MS = 5000;
 const SLOW_ROUTE_P95_THRESHOLD_MS = 500;
-const CSS_HREF = new URL("./observability.css", import.meta.url).href;
+const CSS_HREF = viewStylesheetHref(import.meta.url, "observability.css");
 
 // ─── Pure helpers (exported for tests) ─────────────────────────────────────
 

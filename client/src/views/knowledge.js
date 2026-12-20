@@ -1,20 +1,20 @@
 /**
  * Knowledge view for the SiskelBot SPA shell.
  *
- * Three tabs:
- *   - Docs:   list / add / edit / delete knowledge base documents.
+ * Two tabs:
+ *   - Documents: list / add / edit / delete notes used by chat.
  *   - Search: keyword or semantic search with fallback.
- *   - Graph:  simple circular layout of the knowledge graph.
  *
  * Pure helpers (formatDocSize, rankSearchResults, layoutEntitiesCircular)
  * are exported for tests.
  */
 
 import { renderGraphNeighbors } from "./inspector-content.js";
+import { viewStylesheetHref } from "./view-css.js";
 
 const DEFAULT_API_BASE = "/api/v1";
 const DEFAULT_WORKSPACE = "default";
-const CSS_HREF = new URL("./knowledge.css", import.meta.url).href;
+const CSS_HREF = viewStylesheetHref(import.meta.url, "knowledge.css");
 
 async function fetchGraphNeighborsForDoc(apiBase, workspace, doc) {
   const tries = [doc.title, doc.id].filter(Boolean);
@@ -195,16 +195,14 @@ export default function mount(el, ctx) {
 function render(apiBase, workspace) {
   const root = h("div", { class: "kb-view" });
   const header = h("div", { class: "kb-header" },
-    h("h1", { class: "kb-title", text: "Knowledge" }),
-    h("span", { class: "kb-subtitle", text: workspace })
+    h("h1", { class: "kb-title", text: "Documents" })
   );
   const tabs = h("div", { class: "kb-tabs" });
   const body = h("div", { class: "kb-body" });
 
   const tabNames = [
-    { id: "docs", label: "Docs" },
+    { id: "docs", label: "Documents" },
     { id: "search", label: "Search" },
-    { id: "graph", label: "Graph" },
   ];
 
   let active = "docs";
@@ -274,7 +272,7 @@ async function renderDocsTab(body, apiBase, workspace) {
       const docs = adaptDocList(data);
       status.textContent = `${docs.length} document${docs.length === 1 ? "" : "s"}`;
       if (docs.length === 0) {
-        list.appendChild(h("div", { class: "kb-empty", text: "No documents yet." }));
+        list.appendChild(h("div", { class: "kb-empty", text: "No documents yet. Add a document so chat answers can use your notes." }));
         return;
       }
       for (const doc of docs) {
@@ -319,6 +317,14 @@ async function renderDocsTab(body, apiBase, workspace) {
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ title, content, workspace }),
         });
+        try {
+          await fetch("/api/knowledge/index", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ text: content, title, workspace, replaceByTitle: true }),
+          });
+        } catch { /* chat can still use the saved document */ }
         restore();
       } catch (err) {
         st.textContent = `Error: ${err.message}`;
@@ -376,6 +382,14 @@ async function renderDocsTab(body, apiBase, workspace) {
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ title: doc.title, content: newContent, workspace }),
         });
+        try {
+          await fetch("/api/knowledge/index", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ text: newContent, title: doc.title, workspace, replaceByTitle: true }),
+          });
+        } catch { /* chat can still use the saved document */ }
         doc.content = newContent;
         contentEl.textContent = newContent;
         editing = false;
@@ -393,6 +407,12 @@ async function renderDocsTab(body, apiBase, workspace) {
         await jsonFetch(`${apiBase}/context/${encodeURIComponent(doc.id)}?workspace=${encodeURIComponent(workspace)}`, {
           method: "DELETE",
         });
+        try {
+          await fetch(`/api/knowledge?workspace=${encodeURIComponent(workspace)}&title=${encodeURIComponent(doc.title || "")}`, {
+            method: "DELETE",
+            credentials: "same-origin",
+          });
+        } catch { /* list still updates from context */ }
         restore();
       } catch (err) {
         statusEl.textContent = `Error: ${err.message}`;

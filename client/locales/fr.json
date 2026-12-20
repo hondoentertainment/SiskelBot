@@ -57,7 +57,7 @@
     "speakNew": "Lire nouvelles réponses",
     "template": "Modèle",
     "systemPrompt": "Instructions système (optionnel ou sélectionner modèle)",
-    "shortcutHint": "Raccourci: Ctrl/Cmd + Entrée pour envoyer",
+    "shortcutHint": "Entrée pour envoyer · Maj+Entrée pour une nouvelle ligne",
     "ready": "Prêt"
   },
   "toolbar": {

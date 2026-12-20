@@ -6,7 +6,7 @@
 
 > **New contributor?** Read [CONTRIBUTING.md](./CONTRIBUTING.md) and use the included [.devcontainer](./.devcontainer/) for a one-command setup.
 
-Realtime streaming assistant proxy for Ollama, vLLM, or OpenAI. Node.js proxy that streams chat completions to clients with workspace management, agent orchestration, knowledge graphs, workflow automation, and integrations with GitHub, Vercel, Jira, Linear, Slack, and Discord.
+Ask questions about your documents. SiskelBot answers from your notes and can cite them by title, using Ollama, vLLM, or OpenAI.
 
 ## Architecture
 

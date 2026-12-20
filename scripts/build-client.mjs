@@ -114,8 +114,20 @@ function fallbackCopy(entries) {
   for (const { name, file } of entries) {
     manifest[name] = `/dist/${file}`;
   }
+  copyViewStyles();
   writeManifest(manifest, { bundler: "copy-fallback", prod: false });
   log(`Copied ${entries.length} entry points (fallback mode)`);
+}
+
+function copyViewStyles() {
+  const viewsDir = join(SRC_DIR, "views");
+  if (!existsSync(viewsDir)) return;
+  const destDir = join(DIST_DIR, "chunks");
+  ensureDir(destDir);
+  for (const name of readdirSync(viewsDir)) {
+    if (!name.endsWith(".css")) continue;
+    copyFileSync(join(viewsDir, name), join(destDir, name));
+  }
 }
 
 function writeManifest(entries, meta = {}) {
@@ -186,6 +198,7 @@ async function buildWithEsbuild(entries) {
   if (watchMode) {
     const ctx = await esbuild.context(buildOptions);
     const result = await ctx.rebuild();
+    copyViewStyles();
     const manifest = manifestFromMetafile(result.metafile, entries);
     writeManifest(manifest, { bundler: "esbuild", prod: prodMode });
     printStats(Date.now() - start);
@@ -196,6 +209,7 @@ async function buildWithEsbuild(entries) {
   }
 
   const result = await esbuild.build(buildOptions);
+  copyViewStyles();
   const manifest = manifestFromMetafile(result.metafile, entries);
   writeManifest(manifest, { bundler: "esbuild", prod: prodMode });
   printStats(Date.now() - start);

@@ -45,6 +45,27 @@ export function matchRoute(compiled, path) {
 }
 
 /**
+ * Drop the `/app` mount prefix so routes stay `/chat` while the browser URL
+ * stays `/app/chat`.
+ * @param {string} path
+ * @returns {string}
+ */
+export function stripAppBase(path) {
+  const raw = String(path || "/");
+  const hashIdx = raw.indexOf("#");
+  const noHash = hashIdx >= 0 ? raw.slice(0, hashIdx) : raw;
+  const qIdx = noHash.indexOf("?");
+  const pathname = (qIdx >= 0 ? noHash.slice(0, qIdx) : noHash) || "/";
+  const search = qIdx >= 0 ? noHash.slice(qIdx) : "";
+  let p = pathname.replace(/\/+$/, "") || "/";
+  if (p === "/app" || p.startsWith("/app/")) {
+    p = p.slice(4) || "/";
+    if (!p.startsWith("/")) p = `/${p}`;
+  }
+  return p + search;
+}
+
+/**
  * Pure resolver used by both Router.navigate and the router tests.
  * Given a table of route entries and a path, return a resolution descriptor.
  *
@@ -53,7 +74,7 @@ export function matchRoute(compiled, path) {
  * @returns {{status:"match"|"notfound", pattern:string|null, params:Record<string,string>, loader:Function|null}}
  */
 export function resolve(routes, path) {
-  const clean = (path || "/").split("?")[0].split("#")[0] || "/";
+  const clean = stripAppBase(path).split("?")[0].split("#")[0] || "/";
   for (const r of routes) {
     const params = matchRoute(r.compiled, clean);
     if (params) {
@@ -124,7 +145,12 @@ export class Router {
 
   start() {
     window.addEventListener("popstate", this._onPop);
-    this._render(window.location.pathname + window.location.search);
+    const here = window.location.pathname + window.location.search;
+    if (window.location.pathname === "/app" || window.location.pathname === "/app/") {
+      this.navigate("/chat", { replace: true });
+      return;
+    }
+    this._render(here);
   }
 
   stop() {
@@ -133,8 +159,19 @@ export class Router {
 
   navigate(path, { replace = false } = {}) {
     const method = replace ? "replaceState" : "pushState";
-    window.history[method]({}, "", path);
-    this._render(path);
+    const url = this._publicPath(path);
+    window.history[method]({}, "", url);
+    this._render(url);
+  }
+
+  _publicPath(path) {
+    const raw = String(path || "/");
+    if (raw.startsWith("/app/") || raw === "/app") return raw;
+    const here = typeof window !== "undefined" ? window.location.pathname : "";
+    if (here === "/app" || here.startsWith("/app/")) {
+      return "/app" + (raw.startsWith("/") ? raw : `/${raw}`);
+    }
+    return raw;
   }
 
   back() {
@@ -142,7 +179,7 @@ export class Router {
   }
 
   _render(path) {
-    const result = resolve(this.routes, path);
+    const result = resolve(this.routes, stripAppBase(path));
     const loader = result.loader || this.notFound;
     const ctx = { path, pattern: result.pattern, params: result.params, status: result.status };
     for (const fn of this.listeners) {

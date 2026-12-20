@@ -10,27 +10,6 @@ import { createInspector } from "./shell/inspector.js";
 import { createShellGlobals, readPersistedWorkspaceId } from "./shell/shell-globals.js";
 import { RealtimeClient } from "./realtime/client.js";
 
-function placeholderView(title, description) {
-  return (ctx) => {
-    const main = document.getElementById("sb-main");
-    if (!main) return;
-    const params = ctx && ctx.params ? ctx.params : {};
-    const paramBits = Object.keys(params).length
-      ? `<p><strong>Params:</strong> <code>${escapeHtml(JSON.stringify(params))}</code></p>`
-      : "";
-    main.innerHTML = `
-      <section class="sb-view" aria-labelledby="view-title">
-        <h1 id="view-title"></h1>
-        <p class="sb-view-desc"></p>
-        ${paramBits}
-        <p class="sb-view-note">Placeholder view. Downstream agents register the real view via <code>router.register()</code>.</p>
-      </section>
-    `;
-    main.querySelector("#view-title").textContent = title;
-    main.querySelector(".sb-view-desc").textContent = description;
-  };
-}
-
 function notFoundView() {
   return (ctx) => {
     const main = document.getElementById("sb-main");
@@ -85,6 +64,10 @@ export function bootstrap(rootId = "sb-root") {
   }
 
   header.onWorkspaceChange((id) => { shellGlobals.setWorkspace(id); });
+  header.el.querySelector('[data-action="toggle-nav"]')?.addEventListener("click", () => {
+    nav.toggle();
+    toggleShellClass("is-nav-collapsed");
+  });
 
   // Fetch user + workspaces in the background; degrade gracefully on failure.
   hydrateAuthAndWorkspaces(shellGlobals, header).catch((err) => {
@@ -116,8 +99,30 @@ export function bootstrap(rootId = "sb-root") {
     return toUnmount(result);
   };
 
-  router.register("/", () => router.navigate("/home", { replace: true }));
-  router.register("/home", placeholderView("Home", "Overview of workspace activity."));
+  router.register("/", () => router.navigate("/chat", { replace: true }));
+  router.register("/home", () => {
+    const main = document.getElementById("sb-main");
+    if (!main) return;
+    main.innerHTML = `
+      <section class="sb-view" aria-labelledby="view-title">
+        <h1 id="view-title">Ask a question</h1>
+        <p class="sb-view-desc">Start a chat, or add a document so answers can use your notes.</p>
+        <p>
+          <a href="/chat" data-go-chat>Start chatting</a>
+          ·
+          <a href="/knowledge" data-go-knowledge>Add a document</a>
+        </p>
+      </section>
+    `;
+    main.querySelector("[data-go-chat]")?.addEventListener("click", (e) => {
+      e.preventDefault();
+      router.navigate("/chat");
+    });
+    main.querySelector("[data-go-knowledge]")?.addEventListener("click", (e) => {
+      e.preventDefault();
+      router.navigate("/knowledge");
+    });
+  });
   router.register("/chat", mountInto(() => import("./views/chat.js")));
   router.register("/runs", mountInto(() => import("./views/runs.js")));
   router.register("/runs/:id", async (ctx) => {
@@ -151,6 +156,21 @@ export function bootstrap(rootId = "sb-root") {
   function toggleShellClass(cls) { shell.classList.toggle(cls); }
 
   installKeyboard({ nav, inspector, shell });
+
+  inspector.toggle(true);
+  shell.classList.add("is-inspector-collapsed");
+
+  const narrowNav = typeof window !== "undefined" && window.matchMedia("(max-width: 900px)");
+  function collapseNavOnNarrow() {
+    if (!narrowNav || !narrowNav.matches) return;
+    nav.toggle(true);
+    shell.classList.add("is-nav-collapsed");
+  }
+  collapseNavOnNarrow();
+  if (narrowNav && typeof narrowNav.addEventListener === "function") {
+    narrowNav.addEventListener("change", collapseNavOnNarrow);
+  }
+  router.subscribe(() => collapseNavOnNarrow());
 
   router.start();
 
