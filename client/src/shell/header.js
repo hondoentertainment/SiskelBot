@@ -35,7 +35,7 @@ export function createHeader() {
         <span class="sb-avatar" aria-hidden="true">
           <span class="sb-avatar-initials">G</span>
         </span>
-        <a class="sb-account-action" href="/auth/github" data-action="sign-in">Sign in</a>
+        <a class="sb-account-action" href="/auth/github" data-action="sign-in" hidden>Sign in</a>
       </div>
     </div>
   `;
@@ -44,6 +44,8 @@ export function createHeader() {
 
   const select = el.querySelector(".sb-workspace-select");
   let onChange = null;
+  let currentUser = null;
+  let signInHref = null;
   select.addEventListener("change", (e) => {
     if (typeof onChange === "function") onChange(e.target.value);
   });
@@ -80,39 +82,47 @@ export function createHeader() {
   function onWorkspaceChange(fn) { onChange = typeof fn === "function" ? fn : null; }
 
   function setUser(user) {
+    currentUser = user || null;
     const account = el.querySelector(".sb-account");
     account.innerHTML = "";
     const avatar = document.createElement("span");
     avatar.className = "sb-avatar";
     avatar.setAttribute("aria-hidden", "true");
-    if (user && user.avatarUrl) {
+    if (currentUser && currentUser.avatarUrl) {
       const img = document.createElement("img");
-      img.src = user.avatarUrl;
+      img.src = currentUser.avatarUrl;
       img.alt = "";
       img.className = "sb-avatar-img";
       avatar.appendChild(img);
     } else {
       const initials = document.createElement("span");
       initials.className = "sb-avatar-initials";
-      initials.textContent = computeInitials(user);
+      initials.textContent = computeInitials(currentUser);
       avatar.appendChild(initials);
     }
     account.appendChild(avatar);
-    if (user) {
+    if (currentUser) {
       account.setAttribute("data-state", "user");
       const name = document.createElement("span");
       name.className = "sb-account-name";
-      name.textContent = user.displayName || user.email || user.userId || "User";
+      name.textContent = currentUser.displayName || currentUser.email || currentUser.userId || "User";
       account.appendChild(name);
     } else {
       account.setAttribute("data-state", "guest");
-      const link = document.createElement("a");
-      link.className = "sb-account-action";
-      link.href = "/auth/github";
-      link.dataset.action = "sign-in";
-      link.textContent = "Sign in";
-      account.appendChild(link);
+      if (signInHref) {
+        const link = document.createElement("a");
+        link.className = "sb-account-action";
+        link.href = signInHref;
+        link.dataset.action = "sign-in";
+        link.textContent = "Sign in";
+        account.appendChild(link);
+      }
     }
+  }
+
+  function setAuthConfig(config) {
+    signInHref = resolveSignInHref(config);
+    setUser(currentUser);
   }
 
   // Initialize with guest state.
@@ -124,6 +134,7 @@ export function createHeader() {
     setActiveWorkspace,
     onWorkspaceChange,
     setUser,
+    setAuthConfig,
     // Back-compat for any earlier callers.
     setWorkspaceLabel(label) {
       // No-op now that we render a real <select>; kept to avoid breakage.
@@ -136,6 +147,17 @@ export function createHeader() {
       if (node instanceof Node) slot.appendChild(node);
     }
   };
+}
+
+function resolveSignInHref(config) {
+  if (!config || typeof config !== "object") return null;
+  const urls = config.signupUrls && typeof config.signupUrls === "object" ? config.signupUrls : {};
+  if (typeof urls.github === "string" && urls.github.trim()) return urls.github.trim();
+  if (typeof urls.google === "string" && urls.google.trim()) return urls.google.trim();
+  const providers = config.oauthProviders && typeof config.oauthProviders === "object" ? config.oauthProviders : {};
+  if (providers.github) return "/auth/github";
+  if (providers.google) return "/auth/google";
+  return null;
 }
 
 function computeInitials(user) {

@@ -69,6 +69,10 @@ export function bootstrap(rootId = "sb-root") {
     toggleShellClass("is-nav-collapsed");
   });
 
+  loadShellConfig(header).catch((err) => {
+    console.warn("[shell] failed to load /config", err);
+  });
+
   // Fetch user + workspaces in the background; degrade gracefully on failure.
   hydrateAuthAndWorkspaces(shellGlobals, header).catch((err) => {
     console.warn("[shell] failed to hydrate auth/workspaces", err);
@@ -216,6 +220,16 @@ function createLazyRealtime(url) {
       return client.close();
     }
   };
+}
+
+async function loadShellConfig(header) {
+  const res = await fetch("/config", { credentials: "same-origin", headers: { accept: "application/json" } });
+  if (!res.ok) {
+    console.warn(`[shell] /config returned ${res.status}`);
+    return;
+  }
+  const body = await res.json().catch(() => null);
+  if (body && typeof header.setAuthConfig === "function") header.setAuthConfig(body);
 }
 
 async function fetchJsonSafe(path) {

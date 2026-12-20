@@ -15,6 +15,34 @@ import { viewStylesheetHref } from "./view-css.js";
 const DEFAULT_API_BASE = "/api/v1";
 const DEFAULT_WORKSPACE = "default";
 const CSS_HREF = viewStylesheetHref(import.meta.url, "knowledge.css");
+const SESSION_API_KEY = "siskelbot-api-key";
+const SESSION_USER_API_KEY = "siskelbot-user-api-key";
+
+function readSessionValue(key) {
+  try {
+    const v = globalThis.sessionStorage?.getItem(key);
+    return typeof v === "string" ? v.trim() : "";
+  } catch {
+    return "";
+  }
+}
+
+function spaAuthHeaders(base) {
+  const headers = { ...(base || {}) };
+  const apiKey = readSessionValue(SESSION_API_KEY);
+  const userKey = readSessionValue(SESSION_USER_API_KEY);
+  if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+  if (userKey) headers["x-user-api-key"] = userKey;
+  return headers;
+}
+
+function spaFetch(url, opts = {}) {
+  return fetch(url, {
+    ...opts,
+    credentials: "include",
+    headers: spaAuthHeaders(opts.headers),
+  });
+}
 
 async function fetchGraphNeighborsForDoc(apiBase, workspace, doc) {
   const tries = [doc.title, doc.id].filter(Boolean);
@@ -23,7 +51,7 @@ async function fetchGraphNeighborsForDoc(apiBase, workspace, doc) {
       const url =
         `${apiBase}/knowledge/graph?workspace=${encodeURIComponent(workspace)}` +
         `&entity=${encodeURIComponent(ent)}`;
-      const res = await fetch(url, { credentials: "same-origin" });
+      const res = await spaFetch(url);
       if (res.status === 404) continue;
       if (!res.ok) continue;
       const data = await res.json().catch(() => null);
@@ -169,7 +197,7 @@ function formatDate(s) {
 }
 
 async function jsonFetch(url, opts) {
-  const res = await fetch(url, { credentials: "same-origin", ...opts });
+  const res = await spaFetch(url, opts || {});
   if (!res.ok) {
     const err = new Error(`HTTP ${res.status}`);
     err.status = res.status;
@@ -318,9 +346,8 @@ async function renderDocsTab(body, apiBase, workspace) {
           body: JSON.stringify({ title, content, workspace }),
         });
         try {
-          await fetch("/api/knowledge/index", {
+          await spaFetch("/api/knowledge/index", {
             method: "POST",
-            credentials: "same-origin",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ text: content, title, workspace, replaceByTitle: true }),
           });
@@ -383,9 +410,8 @@ async function renderDocsTab(body, apiBase, workspace) {
           body: JSON.stringify({ title: doc.title, content: newContent, workspace }),
         });
         try {
-          await fetch("/api/knowledge/index", {
+          await spaFetch("/api/knowledge/index", {
             method: "POST",
-            credentials: "same-origin",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ text: newContent, title: doc.title, workspace, replaceByTitle: true }),
           });
@@ -408,9 +434,8 @@ async function renderDocsTab(body, apiBase, workspace) {
           method: "DELETE",
         });
         try {
-          await fetch(`/api/knowledge?workspace=${encodeURIComponent(workspace)}&title=${encodeURIComponent(doc.title || "")}`, {
+          await spaFetch(`/api/knowledge?workspace=${encodeURIComponent(workspace)}&title=${encodeURIComponent(doc.title || "")}`, {
             method: "DELETE",
-            credentials: "same-origin",
           });
         } catch { /* list still updates from context */ }
         restore();
