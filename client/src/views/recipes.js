@@ -18,8 +18,10 @@
  * editable and used purely as a human label.
  */
 
+import { viewStylesheetHref } from "./view-css.js";
+
 const DEFAULT_API_BASE = "/api/v1";
-const CSS_HREF = new URL("./recipes.css", import.meta.url).href;
+const CSS_HREF = viewStylesheetHref(import.meta.url, "recipes.css");
 const RECIPE_NAME_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 
 // ─── Pure helpers (exported for tests) ───────────────────────────────────────

@@ -69,6 +69,12 @@
     header input::placeholder {
       color: #64748b;
     }
+    #main-content {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
     #chat-container {
       flex: 1;
       overflow-y: auto;
@@ -77,6 +83,7 @@
       flex-direction: column;
       gap: 1rem;
     }
+    #chat-container[hidden] { display: none; }
     .message {
       max-width: 85%;
       align-self: flex-start;
@@ -387,6 +394,7 @@
       #input-area {
         padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0));
       }
+      #chat-empty { justify-content: flex-start; padding-top: 1.25rem; }
     }
     #onboarding-modal, #trajectory-json-modal {
       position: fixed;
@@ -670,6 +678,7 @@
       gap: 0.5rem;
       flex-wrap: wrap;
     }
+    .notice-actions button[hidden] { display: none !important; }
     .notice-actions button {
       padding: 0.45rem 0.7rem;
       border: none;
@@ -783,6 +792,81 @@
       gap: 0.75rem;
       align-items: center;
     }
+    .chat-toolbar,
+    .chat-toolbar.is-empty { display: none; }
+    #backend-badge,
+    #profile-select,
+    #use-cases-toggle,
+    #context-toggle,
+    .interaction-modes,
+    #interaction-mode-badge,
+    #plan-task-btn,
+    .auto-speak-toggle,
+    .signal-strip,
+    .message-meta,
+    .stream-metrics-container,
+    .btn-branch,
+    .knowledge-embed-toggle,
+    .composer-advanced,
+    #mic-btn { display: none !important; }
+    .header-more { position: relative; }
+    .header-more-panel {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 0.35rem);
+      z-index: 20;
+      min-width: 16rem;
+      max-height: 70vh;
+      overflow: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      padding: 0.6rem;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+    }
+    .header-more-panel details { width: 100%; }
+    .header-more-panel a.header-button,
+    .header-more-panel .header-button { width: 100%; text-align: left; }
+    #chat-empty {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      margin: 0 auto;
+      max-width: 34rem;
+      width: 100%;
+      text-align: center;
+      padding: 1.5rem 1rem 2rem;
+    }
+    #chat-empty[hidden] { display: none; }
+    #chat-empty h2 { margin: 0 0 0.5rem; font-size: 1.35rem; }
+    #chat-empty p { margin: 0 0 1rem; color: #94a3b8; }
+    .starter-prompts { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 0.85rem; }
+    .starter-prompts button {
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 0.7rem 0.85rem;
+      text-align: left;
+      cursor: pointer;
+      font: inherit;
+    }
+    .starter-prompts button:hover,
+    .starter-prompts button:focus-visible { border-color: #60a5fa; }
+    .composer-advanced { margin-bottom: 0.5rem; }
+    .composer-advanced summary {
+      cursor: pointer;
+      color: #94a3b8;
+      font-size: 0.8125rem;
+      margin-bottom: 0.35rem;
+    }
+    #prompt { min-height: 52px; max-height: 160px; }
     .search-row {
       display: flex;
       align-items: center;
@@ -1139,7 +1223,44 @@
     .monitoring-alerts li { margin: 0.25rem 0; }
     .monitoring-actions { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
     /* Phase 5: Context | Phase 6: Recipes */
-    #context-panel, #recipes-panel { width: 100%; background: #111827; border: 1px solid #334155; border-radius: 8px; padding: 0.9rem; }
+    #context-panel, #recipes-panel, #knowledge-panel { width: 100%; background: #111827; border: 1px solid #334155; border-radius: 8px; padding: 0.9rem; }
+    #knowledge-toggle { position: relative; }
+    #knowledge-toggle[open] #knowledge-panel {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 0.4rem);
+      width: min(28rem, calc(100vw - 2rem));
+      max-height: min(72vh, 34rem);
+      overflow: auto;
+      z-index: 40;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.4);
+    }
+    #knowledge-panel .knowledge-add { display: flex; flex-direction: column; gap: 0.45rem; margin: 0.6rem 0; }
+    #knowledge-panel textarea,
+    #knowledge-panel input[type="text"],
+    #knowledge-panel input[type="search"] {
+      width: 100%;
+      flex: none;
+      padding: 0.5rem 0.65rem;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      color: #e2e8f0;
+      font: inherit;
+    }
+    #knowledge-panel textarea { min-height: 88px; resize: vertical; }
+    #knowledge-panel input[type="checkbox"] { width: auto; flex: none; min-width: 1rem; height: 1rem; }
+    #knowledge-panel input[type="checkbox"] { width: auto; flex: none; min-width: 1rem; height: 1rem; }
+    .knowledge-add-actions, .knowledge-search-wrap { display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center; }
+    .knowledge-search-wrap input { flex: 1 1 12rem; }
+    .knowledge-list { list-style: none; margin: 0.6rem 0 0; padding: 0; }
+    .knowledge-doc-item { padding: 0.5rem 0.65rem; margin: 0.35rem 0; background: #0f172a; border: 1px solid #334155; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+    .knowledge-doc-item .btn-delete { padding: 0.3rem 0.6rem; font-size: 0.75rem; background: #7f1d1d; color: #fca5a5; border: none; border-radius: 4px; cursor: pointer; }
+    .knowledge-doc-item .btn-delete:hover { background: #991b1b; }
+    .btn-copy { padding: 0.2rem 0.5rem; font-size: 0.75rem; background: #334155; color: #e2e8f0; border: none; border-radius: 4px; cursor: pointer; }
+    .btn-copy:hover { background: #475569; }
+    .notice-banner.info { border-color: #1d4ed8; }
+    .knowledge-include-toggle { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.875rem; width: auto; }
     .context-list, .context-list, .context-list, .context-list, .context-list, .context-list, .context-list, .context-list, .context-docs, .recipes-list { max-height: 180px; overflow-y: auto; font-size: 0.8rem; margin: 0.5rem 0; }
     .context-doc-item, .recipe-item { padding: 0.5rem; margin: 0.35rem 0; background: #0f172a; border: 1px solid #334155; border-radius: 6px; display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; }
     .context-doc-item .doc-title, .recipe-item .recipe-name { font-weight: 500; color: #e2e8f0; }
@@ -1198,36 +1319,51 @@
       #prompt { font-size: 16px; }
       .context-actions button, .recipe-actions button, .conversations-list button, .knowledge-add-actions button { min-width: 44px; min-height: 44px; padding: 0.5rem 0.75rem; }
       .tags-input, .search-row input { min-height: 44px; padding: 0.6rem 0.75rem; }
-      #input-area { position: sticky; bottom: 0; z-index: 10; }
+      #input-area { position: relative; z-index: 10; }
     }
     @media (max-width: 720px) {
-      header input {
-        width: 100%;
-        flex-basis: 100%;
+      header {
+        gap: 0.4rem;
+        padding: 0.5rem 0.75rem;
       }
+      header input {
+        flex: 1 1 8rem;
+        width: auto;
+        min-width: 7rem;
+      }
+      #profile-select { max-width: 8.5rem; }
       .header-actions {
         width: 100%;
+      }
+      .signal-strip, #shortcut-hint { display: none !important; }
+      #knowledge-toggle[open] #knowledge-panel {
+        position: fixed;
+        left: 0.75rem;
+        right: 0.75rem;
+        top: 4.25rem;
+        width: auto;
       }
       .notice-banner {
         flex-direction: column;
         align-items: flex-start;
       }
     }
-    #continue-modal-overlay {
+    #continue-modal {
       position: fixed;
       inset: 0;
       background: rgba(0,0,0,0.6);
-      display: flex;
+      display: none;
       align-items: center;
       justify-content: center;
       z-index: 1000;
     }
-    #continue-modal {
+    #continue-modal .continue-card {
       background: #1e293b;
       border: 1px solid #334155;
       border-radius: 8px;
       padding: 1.25rem;
       max-width: 320px;
+      width: calc(100% - 2rem);
     }
     #continue-modal p { margin: 0 0 1rem 0; }
     #continue-modal .modal-buttons { display: flex; gap: 0.5rem; justify-content: flex-end; }
@@ -1429,48 +1565,20 @@
       </div>
     </details>
     <div class="header-actions">
-      <a href="/advice.html" class="header-button" style="text-decoration:none;line-height:inherit;">Advice</a>
-      <a href="/byok.html" class="header-button" style="text-decoration:none;line-height:inherit;">Model keys</a>
-      <a href="/mcp.html" class="header-button" style="text-decoration:none;line-height:inherit;">MCP</a>
-      <a href="/openapi-tools.html" class="header-button" style="text-decoration:none;line-height:inherit;">OpenAPI</a>
-      <a href="/policy.html" class="header-button" style="text-decoration:none;line-height:inherit;">Policy</a>
-      <a href="/offline.html" class="header-button" style="text-decoration:none;line-height:inherit;">Offline</a>
-      <a href="/setup.html" class="header-button" style="text-decoration:none;line-height:inherit;">Setup</a>
-      <a href="/pricing.html" class="header-button" style="text-decoration:none;line-height:inherit;">Pricing</a>
-      <details id="notifications-toggle">
-        <summary class="header-button notifications-bell" aria-label="Notifications">
-          <span aria-hidden="true">🔔</span>
-          <span id="notifications-badge" class="notifications-badge" aria-live="polite">0</span>
-        </summary>
-        <div id="notifications-panel" class="panel-content notifications-panel">
-          <div class="notifications-actions">
-            <button id="notifications-mark-read-btn" type="button" class="header-button">Mark read</button>
-            <button id="notifications-mark-all-read-btn" type="button" class="header-button">Mark all read</button>
-          </div>
-          <ul id="notifications-list" class="notifications-list" aria-label="Notifications"></ul>
-          <p id="notifications-empty" class="panel-hint" style="display:none;">No notifications</p>
-        </div>
-      </details>
-      <button id="clear-btn" class="header-button" type="button" data-i18n="header.newChat">New chat</button>
-      <button id="export-btn" class="header-button" type="button" data-i18n="header.exportChat">Export chat</button>
-      <button id="import-btn" class="header-button" type="button" data-i18n="header.importChat">Import chat</button>
-      <details id="conversations-toggle">
-        <summary class="header-button" data-i18n="header.conversations">Conversations</summary>
-        <div id="conversations-panel" class="panel-content">
-          <p class="panel-hint">Saved conversations. Click to switch, max 50 shown.</p>
-          <div class="conversations-search-row">
-            <label class="sr-only" for="conversations-search">Search conversations</label>
-            <input type="search" id="conversations-search" placeholder="Search by title or tags..." autocomplete="off" aria-label="Search conversations">
-            <span id="conversations-match-count" class="conversations-match-count" aria-live="polite"></span>
-          </div>
-          <ul id="conversations-list" class="conversations-list" aria-label="Saved conversations"></ul>
-          <div class="conversations-actions" id="conversations-server-actions" style="display:none;">
-            <button id="conversations-sync-btn" type="button" class="header-button" title="Sync with server">Sync with server</button>
-            <button id="conversations-load-btn" type="button" class="header-button" title="Load from server">Load from server</button>
-          </div>
-        </div>
-      </details>
-      <details id="health-toggle">
+      <details id="more-tools" class="header-more">
+        <summary class="header-button">More</summary>
+        <div class="header-more-panel">
+          <a href="/advice.html" class="header-button" style="text-decoration:none;line-height:inherit;">Advice</a>
+          <a href="/byok.html" class="header-button" style="text-decoration:none;line-height:inherit;">Model keys</a>
+          <a href="/mcp.html" class="header-button" style="text-decoration:none;line-height:inherit;">MCP</a>
+          <a href="/openapi-tools.html" class="header-button" style="text-decoration:none;line-height:inherit;">OpenAPI</a>
+          <a href="/policy.html" class="header-button" style="text-decoration:none;line-height:inherit;">Policy</a>
+          <a href="/offline.html" class="header-button" style="text-decoration:none;line-height:inherit;">Offline</a>
+          <a href="/setup.html" class="header-button" style="text-decoration:none;line-height:inherit;">Setup</a>
+          <a href="/pricing.html" class="header-button" style="text-decoration:none;line-height:inherit;">Pricing</a>
+          <button id="export-btn" class="header-button" type="button" data-i18n="header.exportChat">Export chat</button>
+          <button id="import-btn" class="header-button" type="button" data-i18n="header.importChat">Import chat</button>
+          <details id="health-toggle">
         <summary class="header-button" data-i18n="header.status">Status</summary>
         <div id="health-panel">
           <dl class="health-row">
@@ -1486,7 +1594,7 @@
           <div class="health-backends" id="health-backends"></div>
         </div>
       </details>
-      <details id="integrations-toggle">
+          <details id="integrations-toggle">
         <summary class="header-button" data-i18n="header.integrations">Integrations</summary>
         <div id="integrations-panel">
           <div class="integrations-status">
@@ -1519,7 +1627,7 @@
           </div>
         </div>
       </details>
-      <details id="usage-toggle">
+          <details id="usage-toggle">
         <summary class="header-button" data-i18n="header.usage">Usage</summary>
         <div id="usage-panel">
           <div class="usage-status" id="usage-status">Loading…</div>
@@ -1556,36 +1664,89 @@
           </div>
         </div>
       </details>
+          <details id="recipes-toggle">
+        <summary class="header-button" data-i18n="header.recipes">Recipes</summary>
+        <div id="recipes-panel" class="panel-content">
+          <p class="panel-hint">Saved workflows. Run loads into task planner. Actions: <span id="recipes-actions-hint">build, deploy, copy, webhook</span></p>
+          <div class="recipes-actions">
+            <button id="recipe-create-btn" type="button" class="header-button">New recipe</button>
+            <button id="recipes-sync-btn" type="button" class="header-button" title="Merge local data with server">Sync with server</button>
+            <button id="recipes-load-btn" type="button" class="header-button" title="Replace local data with server data">Load from server</button>
+          </div>
+          <ul id="recipes-list" class="recipes-list" aria-label="Saved recipes"></ul>
+          <div id="scheduled-recipes-section" class="scheduled-recipes-section" style="margin-top:0.75rem;padding-top:0.75rem;border-top:1px solid #334155;">
+            <p class="panel-hint" style="margin:0 0 0.35rem 0;">Scheduled recipes</p>
+            <ul id="scheduled-recipes-list" class="recipes-list" aria-label="Scheduled recipes"></ul>
+          </div>
+        </div>
+      </details>
+        </div>
+      </details>
+      <details id="notifications-toggle">
+        <summary class="header-button notifications-bell" aria-label="Notifications">
+          <span aria-hidden="true">🔔</span>
+          <span id="notifications-badge" class="notifications-badge" aria-live="polite">0</span>
+        </summary>
+        <div id="notifications-panel" class="panel-content notifications-panel">
+          <div class="notifications-actions">
+            <button id="notifications-mark-read-btn" type="button" class="header-button">Mark read</button>
+            <button id="notifications-mark-all-read-btn" type="button" class="header-button">Mark all read</button>
+          </div>
+          <ul id="notifications-list" class="notifications-list" aria-label="Notifications"></ul>
+          <p id="notifications-empty" class="panel-hint" style="display:none;">No notifications</p>
+        </div>
+      </details>
+      <button id="clear-btn" class="header-button" type="button" data-i18n="header.newChat">New chat</button>
+      <details id="conversations-toggle">
+        <summary class="header-button" data-i18n="header.conversations">Conversations</summary>
+        <div id="conversations-panel" class="panel-content">
+          <p class="panel-hint">Saved conversations. Click to switch, max 50 shown.</p>
+          <div class="conversations-search-row">
+            <label class="sr-only" for="conversations-search">Search conversations</label>
+            <input type="search" id="conversations-search" placeholder="Search by title or tags..." autocomplete="off" aria-label="Search conversations">
+            <span id="conversations-match-count" class="conversations-match-count" aria-live="polite"></span>
+          </div>
+          <ul id="conversations-list" class="conversations-list" aria-label="Saved conversations"></ul>
+          <div class="conversations-actions" id="conversations-server-actions" style="display:none;">
+            <button id="conversations-sync-btn" type="button" class="header-button" title="Sync with server">Sync with server</button>
+            <button id="conversations-load-btn" type="button" class="header-button" title="Load from server">Load from server</button>
+          </div>
+        </div>
+      </details>
+      
+      
+      
       <details id="knowledge-toggle">
-        <summary class="header-button">Knowledge</summary>
+        <summary class="header-button">Documents</summary>
         <div id="knowledge-panel" class="panel-content">
-          <p class="panel-hint">Index documents for retrieval. When enabled, matching snippets are merged into chat context. About 1MB max per document.</p>
-          <label class="knowledge-include-toggle" title="Include matching knowledge in chat">
-            <input type="checkbox" id="use-knowledge" aria-describedby="use-knowledge-hint" />
-            Include in chat
+          <p class="panel-hint">Paste notes here. Chat uses them when answering and can cite the document title.</p>
+          <label class="knowledge-include-toggle" title="Use documents when answering">
+            <input type="checkbox" id="use-knowledge" aria-describedby="use-knowledge-hint" checked />
+            Use documents in chat
           </label>
-          <span id="use-knowledge-hint" class="sr-only">When enabled, matching knowledge snippets are added to your message context</span>
+          <span id="use-knowledge-hint" class="sr-only">When enabled, matching document snippets are added to your message context</span>
           <div class="knowledge-add">
             <label for="knowledge-paste" class="sr-only">Paste or type document text</label>
-            <textarea id="knowledge-paste" rows="3" placeholder="Paste text to index..." aria-label="Document text"></textarea>
+            <textarea id="knowledge-paste" rows="3" placeholder="Paste your notes..." aria-label="Document text"></textarea>
             <label for="knowledge-title" class="sr-only">Optional title</label>
             <input type="text" id="knowledge-title" placeholder="Optional title" aria-label="Document title">
             <div class="knowledge-add-actions">
               <input type="file" id="knowledge-file" accept=".txt,.md,.json,.csv" aria-label="Upload file" style="display:none">
               <button id="knowledge-upload-btn" type="button" class="header-button">Add from file</button>
-              <button id="knowledge-index-btn" type="button" class="header-button">Index</button>
+              <button id="knowledge-index-btn" type="button" class="header-button">Add</button>
               <label class="knowledge-embed-toggle" title="Store embeddings for semantic search (requires OPENAI_API_KEY)">
                 <input type="checkbox" id="knowledge-store-embeddings" aria-label="Store embeddings when indexing"> Store embeddings
               </label>
             </div>
           </div>
+          <p id="knowledge-status" class="panel-hint" aria-live="polite"></p>
           <div class="knowledge-search-wrap">
-            <label for="knowledge-search" class="sr-only">Search knowledge</label>
-            <input type="search" id="knowledge-search" placeholder="Search knowledge..." autocomplete="off" aria-label="Search knowledge">
+            <label for="knowledge-search" class="sr-only">Search documents</label>
+            <input type="search" id="knowledge-search" placeholder="Search documents..." autocomplete="off" aria-label="Search documents">
             <button id="knowledge-search-btn" type="button" class="header-button">Search</button>
           </div>
           <div id="knowledge-search-results" class="knowledge-results" aria-live="polite"></div>
-          <ul id="knowledge-list" class="knowledge-list" aria-label="Indexed documents"></ul>
+          <ul id="knowledge-list" class="knowledge-list" aria-label="Saved documents"></ul>
         </div>
       </details>
       <details id="context-toggle">
@@ -1608,22 +1769,7 @@
           <ul id="context-list" class="context-list" aria-label="Context documents"></ul>
         </div>
       </details>
-      <details id="recipes-toggle">
-        <summary class="header-button" data-i18n="header.recipes">Recipes</summary>
-        <div id="recipes-panel" class="panel-content">
-          <p class="panel-hint">Saved workflows. Run loads into task planner. Actions: <span id="recipes-actions-hint">build, deploy, copy, webhook</span></p>
-          <div class="recipes-actions">
-            <button id="recipe-create-btn" type="button" class="header-button">New recipe</button>
-            <button id="recipes-sync-btn" type="button" class="header-button" title="Merge local data with server">Sync with server</button>
-            <button id="recipes-load-btn" type="button" class="header-button" title="Replace local data with server data">Load from server</button>
-          </div>
-          <ul id="recipes-list" class="recipes-list" aria-label="Saved recipes"></ul>
-          <div id="scheduled-recipes-section" class="scheduled-recipes-section" style="margin-top:0.75rem;padding-top:0.75rem;border-top:1px solid #334155;">
-            <p class="panel-hint" style="margin:0 0 0.35rem 0;">Scheduled recipes</p>
-            <ul id="scheduled-recipes-list" class="recipes-list" aria-label="Scheduled recipes"></ul>
-          </div>
-        </div>
-      </details>
+      
       <details id="settings-toggle">
         <summary class="header-button" data-i18n="header.settings">Settings</summary>
         <div id="settings-panel">
@@ -1758,7 +1904,7 @@
               <p id="backup-status" class="panel-hint" style="margin:0.35rem 0 0 0;font-size:0.75rem;"></p>
             </div>
           </div>
-          <p class="settings-help">Press <code>Ctrl</code>/<code>Cmd</code> + <code>Enter</code> to send. Your deployment API key is stored only in this browser session.</p>
+          <p class="settings-help">Press <code>Enter</code> to send, or <code>Shift</code>+<code>Enter</code> for a new line. Your deployment API key is stored only in this browser session.</p>
         </div>
       </details>
     </div>
@@ -1773,28 +1919,29 @@
       <button id="dismiss-notice" type="button">Dismiss</button>
     </div>
   </div>
-  <div id="continue-modal" data-modal-overlay role="dialog" aria-modal="true" aria-labelledby="continue-title" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:100;align-items:center;justify-content:center;flex-direction:column;gap:1rem;">
-    <p id="continue-title" style="margin:0;font-size:1rem;">Continue previous chat?</p>
-    <div class="modal-buttons" style="display:flex;gap:0.5rem;">
-      <button id="continue-yes" type="button" class="btn-yes">Yes</button>
-      <button id="continue-no" type="button" class="btn-no">No</button>
+  <div id="continue-modal" data-modal-overlay role="dialog" aria-modal="true" aria-labelledby="continue-title">
+    <div class="continue-card">
+      <p id="continue-title">Continue previous chat?</p>
+      <div class="modal-buttons">
+        <button id="continue-yes" type="button" class="btn-yes">Yes</button>
+        <button id="continue-no" type="button" class="btn-no">No</button>
+      </div>
     </div>
   </div>
   <div id="onboarding-modal" role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
     <div class="onboarding-card">
       <h2 id="onboarding-title">Welcome to Siskel Bot</h2>
       <ul>
-        <li><strong>Chat</strong> — default streaming assistant.</li>
-        <li><strong>Agent mode</strong> — tools (search context, recipes, optional execution).</li>
-        <li><strong>Swarm</strong> — multiple specialists when the host enables it.</li>
-        <li><strong>Plans</strong> — <a href="/pricing.html" style="color:#60a5fa;">View pricing</a> for quotas, upgrades, and team limits.</li>
+        <li><strong>Ask a question</strong> in the box at the bottom. Press Enter to send.</li>
+        <li><strong>Add a document</strong> if you want answers that use your notes.</li>
+        <li><strong>Answers can cite</strong> your documents by title.</li>
       </ul>
-      <p class="panel-hint" style="margin:0 0 0.5rem 0;font-size:0.8125rem;">Tip: Open <strong>Settings</strong> for API keys, workspace agent text, and presets.</p>
+      <p class="panel-hint" style="margin:0 0 0.5rem 0;font-size:0.8125rem;">You can change the model in the header at any time.</p>
       <p id="onboarding-health-status" class="panel-hint" style="margin:0;font-size:0.8125rem;min-height:1.25rem;" role="status"></p>
       <p id="onboarding-metrics-hint" class="panel-hint" style="margin:0.35rem 0 0 0;font-size:0.75rem;color:#64748b;display:none;"></p>
       <div class="onboarding-actions">
-        <button type="button" id="onboarding-test-health" class="header-button">Test connection</button>
-        <button type="button" id="onboarding-dismiss" class="header-button">Get started</button>
+        <button type="button" id="onboarding-dismiss" class="header-button">Start chatting</button>
+        <button type="button" id="onboarding-add-doc" class="header-button">Add a document</button>
       </div>
     </div>
   </div>
@@ -1945,14 +2092,24 @@
     </div>
   </div>
   <div class="sr-only" id="live-region" aria-live="polite" aria-atomic="false"></div>
+  <div id="chat-empty">
+    <h2>Ask SiskelBot</h2>
+    <p id="chat-empty-copy">Type a question below. Add a document if you want answers that use your notes.</p>
+    <div class="starter-prompts">
+      <button type="button" data-starter="What can you help me with?">What can you help me with?</button>
+      <button type="button" data-starter="Summarize the documents in this workspace.">Summarize my documents</button>
+      <button type="button" data-starter="Help me plan my next task in three steps.">Plan a task in three steps</button>
+    </div>
+    <button type="button" id="empty-add-doc" class="header-button">Add a document</button>
+  </div>
   <div id="chat-container" role="log" aria-live="polite" aria-relevant="additions text"></div>
   <div id="input-area">
     <div class="status-row">
-      <span class="status-pill" id="connection-status">Ready</span>
+      <span class="status-pill" id="connection-status" data-i18n="status.ready">Ready</span>
       <span class="status-pill" id="interaction-mode-badge" title="How the next send is handled">Chat</span>
-      <span id="shortcut-hint">Shortcut: Ctrl/Cmd + Enter to send</span>
+      <span id="shortcut-hint">Enter to send · Shift+Enter for a new line</span>
     </div>
-    <div class="interaction-modes" role="toolbar" aria-label="Agent interaction mode">
+    <div class="interaction-modes" role="toolbar" aria-label="Agent interaction mode" hidden>
       <span class="interaction-modes-label">Mode</span>
       <div class="mode-chips" role="radiogroup" aria-label="How to run the next message">
         <button type="button" class="mode-chip" data-interaction-mode="chat" aria-pressed="true" title="Standard completion — no tools">Chat</button>
@@ -1973,23 +2130,26 @@
         </label>
       </fieldset>
     </details>
-    <div id="system-prompt-row">
-      <label for="template-select">Template:</label>
-      <select id="template-select">
-        <option value="">— Template —</option>
-      </select>
-      <label for="system-prompt" class="sr-only">System prompt</label>
-      <textarea id="system-prompt" rows="2" placeholder="Optional system instructions (or select a template above)"></textarea>
-    </div>
-    <textarea id="prompt" rows="2" placeholder="Your message..." aria-label="Message input"></textarea>
+    <details class="composer-advanced">
+      <summary>Instructions</summary>
+      <div id="system-prompt-row">
+        <label for="template-select">Template:</label>
+        <select id="template-select">
+          <option value="">— Template —</option>
+        </select>
+        <label for="system-prompt" class="sr-only">System prompt</label>
+        <textarea id="system-prompt" rows="2" placeholder="Optional system instructions (or select a template above)"></textarea>
+      </div>
+    </details>
+    <textarea id="prompt" rows="2" placeholder="Ask anything..." aria-label="Message input"></textarea>
     <div class="attached-images-wrap" id="attached-images-wrap" style="display:none;">
       <div class="attached-images" id="attached-images"></div>
       <button type="button" id="clear-attachments" class="header-button" aria-label="Remove attached images">Remove images</button>
     </div>
     <div class="button-row">
       <input type="file" id="image-upload" accept=".png,.jpg,.jpeg,.webp" multiple aria-label="Attach image" style="display:none">
-      <button id="image-upload-btn" class="btn-mic" type="button" title="Attach image (PNG, JPG, WebP)" aria-label="Attach image">🖼️</button>
-      <button id="mic-btn" class="btn-mic" type="button" title="Speech-to-text not supported" aria-label="Voice input" disabled>🎤</button>
+      <button id="image-upload-btn" class="btn-mic" type="button" title="Attach image (PNG, JPG, WebP)" aria-label="Attach image">Attach</button>
+      <button id="mic-btn" class="btn-mic" type="button" title="Speech-to-text not supported" aria-label="Voice input" disabled hidden>Voice</button>
       <button id="send" aria-label="Send message">Send</button>
       <button id="plan-task-btn" type="button" title="Get a structured task plan from the LLM" aria-label="Plan task">Plan task</button>
       <button id="stop" type="button" style="display:none;background:#dc2626" aria-label="Stop response">Stop</button>
@@ -2017,6 +2177,10 @@
             sel.addEventListener('change', function() {
               SiskelI18n.setLocale(sel.value);
             });
+          }
+          var statusEl = document.getElementById('connection-status');
+          if (statusEl && (statusEl.textContent === 'status.ready' || statusEl.textContent === 'Ready')) {
+            statusEl.textContent = SiskelI18n.t('status.ready');
           }
         });
       }
@@ -2115,6 +2279,7 @@
     let conversationMeta = { pinned: false, tags: [] };
     let attachedImages = [];
     let currentConversationId = null;
+    let messages = [];
 
     function persistMessages() {
       try {
@@ -2390,7 +2555,7 @@
           mh.style.display = 'block';
           mh.textContent = 'Operators: Prometheus metrics at ' + (config.prometheusPath || '/metrics') + ' (ENABLE_METRICS=1).';
         }
-        document.getElementById('onboarding-test-health')?.focus();
+        document.getElementById('onboarding-dismiss')?.focus();
       } catch (_) {}
     }
 
@@ -2399,6 +2564,7 @@
         localStorage.setItem(ONBOARDING_DONE_KEY, '1');
         const m = document.getElementById('onboarding-modal');
         if (m) m.style.display = 'none';
+        document.getElementById('prompt')?.focus();
       } catch (_) {}
     }
 
@@ -2500,6 +2666,23 @@
     }
 
     document.getElementById('onboarding-dismiss')?.addEventListener('click', dismissOnboarding);
+    document.getElementById('onboarding-add-doc')?.addEventListener('click', function () {
+      dismissOnboarding();
+      openKnowledgePanel();
+    });
+    document.getElementById('empty-add-doc')?.addEventListener('click', openKnowledgePanel);
+    document.addEventListener('click', function (event) {
+      const more = document.getElementById('more-tools');
+      if (more && more.open && !more.contains(event.target)) more.open = false;
+    });
+    document.querySelectorAll('[data-starter]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const text = btn.getAttribute('data-starter') || '';
+        if (!text || !promptInput) return;
+        promptInput.value = text;
+        sendBtn?.click();
+      });
+    });
     document.getElementById('onboarding-test-health')?.addEventListener('click', async function () {
       const st = document.getElementById('onboarding-health-status');
       if (st) st.textContent = 'Checking…';
@@ -3702,9 +3885,7 @@
           const li = btn.closest('[data-id]');
           const id = li?.getAttribute('data-id');
           if (!id) return;
-          const docs = loadContextDocuments().filter(x => String(x.id || '') !== id);
-          saveContextDocuments(docs);
-          renderContextList();
+          deleteContextDocument(id);
         };
       });
     }
@@ -3864,6 +4045,8 @@
       });
     }
     renderContextList();
+    hydrateContextFromServer();
+    wireDocumentsPanel();
 
     // --- Phase 11: Image upload for chat (vision) ---
     const imageUploadInput = document.getElementById('image-upload');
@@ -4116,6 +4299,7 @@
     });
     if (scheduleCancel) scheduleCancel.addEventListener('click', () => { scheduleModal.style.display = 'none'; });
 
+    const recipesToggle = document.getElementById('recipes-toggle');
     if (recipesToggle) recipesToggle.addEventListener('toggle', () => { if (recipesToggle.open) renderScheduledRecipesList(); });
 
     // Phase 17: Fetch available actions for recipe steps dropdown
@@ -4486,7 +4670,6 @@
 
     initTemplatesAndProfiles().then(() => initUseCases());
 
-    let messages = [];
     let streamStartTime = 0;
     let ttfb = null;
     let assistantSseStreaming = false;
@@ -4548,6 +4731,7 @@
             title: title || 'Untitled',
             workspace: getSelectedWorkspace(),
             computeEmbedding: storeEmbeddings,
+            replaceByTitle: true,
           }),
         }));
         if (!res.ok) {
@@ -4557,6 +4741,203 @@
       } catch (e) {
         console.warn('SiskelBot: failed to index context doc', e);
       }
+    }
+
+    const USE_KNOWLEDGE_STORAGE_KEY = 'siskelbot-use-knowledge';
+
+    function setKnowledgeStatus(text) {
+      const el = document.getElementById('knowledge-status');
+      if (el) el.textContent = text || '';
+    }
+
+    async function hydrateContextFromServer() {
+      try {
+        const workspace = getSelectedWorkspace();
+        const res = await fetch(`/api/context?workspace=${encodeURIComponent(workspace)}`, getStorageFetchOptions());
+        if (!res.ok) return;
+        const data = await res.json();
+        const items = Array.isArray(data?.items) ? data.items : [];
+        if (!items.length) return;
+        const newestByTitle = new Map();
+        for (const item of items) {
+          const title = String(item?.title || '').trim().toLowerCase();
+          const key = title || String(item?.id || '');
+          const prev = newestByTitle.get(key);
+          const stamp = String(item?.updatedAt || item?.createdAt || '');
+          if (!prev || stamp >= String(prev.updatedAt || prev.createdAt || '')) newestByTitle.set(key, item);
+        }
+        saveContextDocuments([...newestByTitle.values()]);
+        renderContextList();
+        renderKnowledgeList();
+        try { syncChatChrome(); } catch (_) {}
+        try {
+          await fetch('/api/knowledge/compact', getStorageFetchOptions({
+            method: 'POST',
+            body: JSON.stringify({ workspace }),
+          }));
+        } catch (_) {}
+        const indexedTitles = new Set();
+        try {
+          const listRes = await fetch(`/api/knowledge/list?workspace=${encodeURIComponent(workspace)}`, getStorageFetchOptions());
+          const listData = listRes.ok ? await listRes.json() : null;
+          for (const item of listData?.items || []) {
+            if (item?.title) indexedTitles.add(String(item.title));
+          }
+        } catch (_) {}
+        for (const doc of loadContextDocuments()) {
+          const title = String(doc?.title || '').trim();
+          if (title && indexedTitles.has(title)) continue;
+          indexContextDoc(doc);
+        }
+      } catch (_) {}
+    }
+
+    async function deleteContextDocument(id) {
+      if (!id) return;
+      const existing = loadContextDocuments().find((x) => String(x.id || '') === String(id));
+      const title = String(existing?.title || '').trim();
+      const workspace = getSelectedWorkspace();
+      try {
+        await fetch(`/api/context/${encodeURIComponent(id)}?workspace=${encodeURIComponent(workspace)}`, getStorageFetchOptions({ method: 'DELETE' }));
+      } catch (_) {}
+      if (title) {
+        try {
+          await fetch(`/api/knowledge?workspace=${encodeURIComponent(workspace)}&title=${encodeURIComponent(title)}`, getStorageFetchOptions({ method: 'DELETE' }));
+        } catch (_) {}
+      }
+      saveContextDocuments(loadContextDocuments().filter((x) => String(x.id || '') !== String(id)));
+      renderContextList();
+      renderKnowledgeList();
+      syncChatChrome();
+    }
+
+    async function renderKnowledgeList() {
+      const list = document.getElementById('knowledge-list');
+      if (!list) return;
+      const items = loadContextDocuments();
+      list.innerHTML = items.length === 0
+        ? '<li class="empty" style="color:#64748b;list-style:none;padding:0.5rem;">No documents yet</li>'
+        : items.map((d) => {
+            const title = escapeHtml((d.title || 'Untitled').slice(0, 60));
+            const id = escapeHtml(String(d.id || ''));
+            return `<li class="knowledge-doc-item" data-id="${id}"><span class="doc-title">${title}</span><button type="button" class="btn-delete knowledge-delete-btn" aria-label="Delete ${title}">Delete</button></li>`;
+          }).join('');
+      list.querySelectorAll('.knowledge-delete-btn').forEach((btn) => {
+        btn.onclick = () => {
+          const id = btn.closest('[data-id]')?.getAttribute('data-id');
+          deleteContextDocument(id);
+        };
+      });
+    }
+
+    async function addDocumentFromPanel() {
+      const paste = document.getElementById('knowledge-paste');
+      const titleInput = document.getElementById('knowledge-title');
+      const content = (paste?.value || '').trim();
+      const title = (titleInput?.value || '').trim() || 'Untitled';
+      if (!content) {
+        setKnowledgeStatus('Paste some notes first.');
+        paste?.focus();
+        return;
+      }
+      setKnowledgeStatus('Saving…');
+      const workspace = getSelectedWorkspace();
+      try {
+        await indexContextDoc({ title, content });
+        const res = await fetch('/api/context', getStorageFetchOptions({
+          method: 'POST',
+          body: JSON.stringify({ title, content, workspace }),
+        }));
+        const saved = res.ok ? await res.json().catch(() => null) : null;
+        const docs = loadContextDocuments();
+        docs.push({
+          id: (saved && saved.id) || crypto.randomUUID(),
+          title,
+          content,
+          createdAt: new Date().toISOString(),
+        });
+        saveContextDocuments(docs);
+        renderContextList();
+        if (paste) paste.value = '';
+        if (titleInput) titleInput.value = '';
+        const useKnowledge = document.getElementById('use-knowledge');
+        if (useKnowledge) useKnowledge.checked = true;
+        try { localStorage.setItem(USE_KNOWLEDGE_STORAGE_KEY, '1'); } catch (_) {}
+        await renderKnowledgeList();
+        setKnowledgeStatus('Saved. Chat can use this document.');
+        announce('Document added');
+        const toggle = document.getElementById('knowledge-toggle');
+        if (toggle) toggle.open = false;
+        syncChatChrome();
+        showNotice('Document saved. Ask a question about it.', 'info');
+        document.getElementById('prompt')?.focus();
+      } catch (err) {
+        setKnowledgeStatus(err.message || 'Could not save document.');
+      }
+    }
+
+    function wireDocumentsPanel() {
+      const useKnowledge = document.getElementById('use-knowledge');
+      if (useKnowledge) {
+        try {
+          const stored = localStorage.getItem(USE_KNOWLEDGE_STORAGE_KEY);
+          useKnowledge.checked = stored !== '0';
+        } catch (_) {
+          useKnowledge.checked = true;
+        }
+        useKnowledge.addEventListener('change', () => {
+          try { localStorage.setItem(USE_KNOWLEDGE_STORAGE_KEY, useKnowledge.checked ? '1' : '0'); } catch (_) {}
+        });
+      }
+      document.getElementById('knowledge-index-btn')?.addEventListener('click', () => {
+        addDocumentFromPanel();
+      });
+      const fileInput = document.getElementById('knowledge-file');
+      document.getElementById('knowledge-upload-btn')?.addEventListener('click', () => fileInput?.click());
+      fileInput?.addEventListener('change', async (e) => {
+        const file = e.target?.files?.[0];
+        if (!file) return;
+        const titleInput = document.getElementById('knowledge-title');
+        const paste = document.getElementById('knowledge-paste');
+        if (titleInput && !titleInput.value.trim()) {
+          titleInput.value = (file.name || 'Uploaded').replace(/\.[^.]+$/, '') || 'Uploaded';
+        }
+        try {
+          const text = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result || ''));
+            reader.onerror = () => reject(new Error('Failed to read file'));
+            reader.readAsText(file);
+          });
+          if (paste) paste.value = text;
+          await addDocumentFromPanel();
+        } catch (err) {
+          setKnowledgeStatus(err.message || 'Could not read file.');
+        }
+        e.target.value = '';
+      });
+      document.getElementById('knowledge-search-btn')?.addEventListener('click', async () => {
+        const q = (document.getElementById('knowledge-search')?.value || '').trim();
+        const results = document.getElementById('knowledge-search-results');
+        if (!results) return;
+        if (!q) {
+          results.textContent = '';
+          return;
+        }
+        results.textContent = 'Searching…';
+        try {
+          const params = new URLSearchParams({ q, workspace: getSelectedWorkspace() });
+          const res = await fetch(`/api/knowledge/search?${params}`, getStorageFetchOptions());
+          const data = res.ok ? await res.json() : null;
+          const snippets = data?.snippets || [];
+          results.innerHTML = snippets.length
+            ? snippets.map((s) => `<p>${escapeHtml((s.title ? s.title + ': ' : '') + (s.snippet || ''))}</p>`).join('')
+            : 'No matches.';
+        } catch (err) {
+          results.textContent = err.message || 'Search failed.';
+        }
+      });
+      renderKnowledgeList();
     }
 
     function loadRecipes() {
@@ -4579,16 +4960,17 @@
     function getContextForApi() {
       const docs = loadContextDocuments();
       if (!docs.length) return '';
-      return docs.map((d) => `--- ${(d.title || 'Context').trim()} ---\n${String(d.content || '').trim()}`).filter(Boolean).join('\n\n');
+      return docs.map((d) => `Title: ${(d.title || 'Context').trim()}\n${String(d.content || '').trim()}`).filter(Boolean).join('\n\n');
     }
 
     async function buildApiMessages(userPrompt) {
       let systemContent = getSystemPromptContent();
       const useRag = document.getElementById('context-use-rag')?.checked === true;
       const docs = loadContextDocuments();
-      if (docs.length > 0) {
+      const useKnowledge = document.getElementById('use-knowledge')?.checked !== false;
+      if (docs.length > 0 || useKnowledge) {
         let contextBlock = '';
-        if (useRag && userPrompt && String(userPrompt).trim()) {
+        if ((useRag || useKnowledge) && userPrompt && String(userPrompt).trim()) {
           try {
             const useSemantic = document.getElementById('context-use-semantic')?.checked === true;
             const q = encodeURIComponent(String(userPrompt).trim());
@@ -4596,19 +4978,54 @@
             if (useSemantic) params.set('semantic', '1');
             const res = await fetch(`/api/knowledge/search?${params}`, getStorageFetchOptions());
             const data = res.ok ? await res.json() : null;
-            const snippets = data?.snippets || [];
+            const snippets = [];
+            const seenSnippets = new Set();
+            for (const s of data?.snippets || []) {
+              const key = String(s?.title || '').trim().toLowerCase() + '\n' + String(s?.snippet || '');
+              if (seenSnippets.has(key)) continue;
+              seenSnippets.add(key);
+              snippets.push(s);
+            }
             if (snippets.length > 0) {
               const topK = 5;
-              contextBlock = 'Relevant context:\n\n' + snippets.slice(0, topK).map(s => (s.title ? `[${s.title}] ` : '') + (s.snippet || '')).join('\n\n');
+              contextBlock = 'Relevant notes:\n\n' + snippets.slice(0, topK).map(s => (s.title ? `[${s.title}] ` : '') + (s.snippet || '')).join('\n\n');
             }
           } catch (_) {}
         }
         if (!contextBlock) contextBlock = getContextForApi();
-        if (contextBlock) systemContent = (systemContent ? systemContent + '\n\n' : '') + '--- Context documents ---\n' + contextBlock;
+        if (contextBlock) {
+          const citeHint = 'Use the notes below when they help. When you use a document, cite its title in square brackets, for example [Parking].';
+          systemContent = (systemContent ? systemContent + '\n\n' : '') + citeHint + '\n\nDocuments:\n' + contextBlock;
+        }
       }
       const apiMessages = [];
       if (systemContent) apiMessages.push({ role: 'system', content: systemContent });
       return apiMessages.concat(messages);
+    }
+
+    function emptyStateCopy() {
+      const n = loadContextDocuments().length;
+      if (n === 1) return '1 document is ready. Ask a question about it, or add another.';
+      if (n > 1) return n + ' documents are ready. Ask a question about them, or add another.';
+      return 'Type a question below. Add a document if you want answers that use your notes.';
+    }
+
+    function syncChatChrome() {
+      const hasDomMessages = !!(chatContainer && chatContainer.querySelector('.message'));
+      const empty = (!Array.isArray(messages) || messages.length === 0) && !hasDomMessages;
+      const toolbar = document.querySelector('.chat-toolbar');
+      const emptyEl = document.getElementById('chat-empty');
+      const copyEl = document.getElementById('chat-empty-copy');
+      if (toolbar) toolbar.classList.toggle('is-empty', empty);
+      if (emptyEl) emptyEl.hidden = !empty;
+      if (copyEl) copyEl.textContent = emptyStateCopy();
+      if (chatContainer) chatContainer.hidden = empty;
+    }
+
+    function openKnowledgePanel() {
+      const toggle = document.getElementById('knowledge-toggle');
+      if (toggle) toggle.open = true;
+      document.getElementById('knowledge-paste')?.focus();
     }
 
     function clearHistory() {
@@ -4622,6 +5039,9 @@
       announce('Chat cleared');
       setConnectionStatus(window.SiskelI18n && SiskelI18n.t ? SiskelI18n.t('status.ready') : 'Ready');
       if (typeof updatePlanTaskButtonState === 'function') updatePlanTaskButtonState();
+      syncChatChrome();
+      if (typeof clearNotice === 'function') clearNotice();
+      document.getElementById('prompt')?.focus();
     }
 
     // --- Phase 12: Conversation Workspaces & History ---
@@ -4699,6 +5119,7 @@
       messages.forEach(m => addMessage(m.role, m.content, null));
       updatePinTagUI();
       persistMessages();
+      syncChatChrome();
       applySearchFilter();
       if (typeof updatePlanTaskButtonState === 'function') updatePlanTaskButtonState();
       renderConversationsList();
@@ -4913,7 +5334,7 @@
       const contentClass = role === 'assistant' ? ' message-content markdown-rendered' : ' message-content';
       const branchBtnHtml = `<button class="btn-branch" type="button" aria-label="Branch conversation here" title="Branch conversation here">&#9095; Branch</button>`;
       const headerHtml = role === 'assistant'
-        ? `<div class="message-header"><div class="message-label">${label}</div><button class="btn-speaker" type="button" aria-label="Read aloud" title="Read aloud">&#128266;</button>${branchBtnHtml}</div>`
+        ? `<div class="message-header"><div class="message-label">${label}</div><button class="btn-copy" type="button" aria-label="Copy reply" title="Copy reply">Copy</button><button class="btn-speaker" type="button" aria-label="Read aloud" title="Read aloud">&#128266;</button>${branchBtnHtml}</div>`
         : `<div class="message-header"><div class="message-label">${label}</div>${branchBtnHtml}</div>`;
       el.innerHTML = `
         ${headerHtml}
@@ -4922,10 +5343,14 @@
       `;
       chatContainer.appendChild(el);
       pruneChatDom();
-      if (role === 'assistant') attachSpeakerButton(el);
+      if (role === 'assistant') {
+        attachSpeakerButton(el);
+        attachCopyButton(el);
+      }
       attachBranchButton(el);
       scrollToBottom();
       announce(`${label} message added`);
+      syncChatChrome();
       return el;
     }
 
@@ -4973,6 +5398,23 @@
       u.onerror = () => document.querySelectorAll('.btn-speaker.speaking').forEach(b => b.classList.remove('speaking'));
       currentUtterance = u;
       synth.speak(u);
+    }
+
+    function attachCopyButton(msgEl) {
+      const btn = msgEl.querySelector('.btn-copy');
+      const contentEl = msgEl.querySelector('.message-content');
+      if (!btn || !contentEl) return;
+      btn.addEventListener('click', async () => {
+        const text = (contentEl.textContent || '').trim();
+        if (!text) return;
+        try {
+          await navigator.clipboard.writeText(text);
+          btn.textContent = 'Copied';
+          setTimeout(() => { btn.textContent = 'Copy'; }, 1200);
+        } catch (_) {
+          showNotice('Could not copy the reply.', 'warning');
+        }
+      });
     }
 
     function attachSpeakerButton(msgEl) {
@@ -5297,7 +5739,7 @@
       const bodyClass = assistantSseStreaming ? 'message-content' : 'message-content markdown-rendered';
       const bodyHtml = assistantSseStreaming ? escapeHtml(content || '') : renderAssistantMarkdown(content || '');
       el.innerHTML = `
-        <div class="message-header"><div class="message-label">Assistant</div><button class="btn-speaker" type="button" aria-label="Read aloud" title="Read aloud">&#128266;</button></div>
+        <div class="message-header"><div class="message-label">Assistant</div><button class="btn-copy" type="button" aria-label="Copy reply" title="Copy reply">Copy</button><button class="btn-speaker" type="button" aria-label="Read aloud" title="Read aloud">&#128266;</button></div>
         ${activityHtml || ''}
         <div class="${bodyClass}">${bodyHtml}</div>
         ${meta ? `<div class="message-meta">${escapeHtml(meta)}</div>` : ''}
@@ -5305,7 +5747,9 @@
       chatContainer.appendChild(el);
       pruneChatDom();
       attachSpeakerButton(el);
+      attachCopyButton(el);
       scrollToBottom();
+      syncChatChrome();
       return el;
     }
 
@@ -5649,6 +6093,7 @@
       const displayPrompt = prompt + (attachedImages.length ? ' 📷' : '');
       addMessage('user', displayPrompt);
       promptInput.value = '';
+      addTypingIndicator();
 
       const visionSupported = attachedImages.length > 0 && typeof supportsVision === 'function' && supportsVision(model, config.backend);
       const userContent = visionSupported && attachedImages.length
@@ -5880,6 +6325,12 @@
             removeTypingIndicator();
             if (assistantEl) updateAssistantContent(assistantEl, '(No response)', meta);
             else assistantEl = createAssistantBubble('(No response)', meta);
+          } else if (!assistantEl) {
+            removeTypingIndicator();
+            assistantEl = createAssistantBubble(content, meta);
+          } else {
+            removeTypingIndicator();
+            updateAssistantContent(assistantEl, content, meta);
           }
 
           messages.push({ role: 'assistant', content: content });
@@ -5971,23 +6422,19 @@
 
     const stored = loadFromStorage();
     if (stored && stored.messages && stored.messages.length > 0) {
-      previousFocusedElement = document.activeElement;
-      continueModal.style.display = 'flex';
-      continueYes.focus();
-      continueYes.onclick = () => {
-        messages = stored.messages.filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string');
-        conversationMeta.pinned = !!stored.pinned;
-        conversationMeta.tags = Array.isArray(stored.tags) ? [...stored.tags] : [];
-        closeContinueModal();
-        messages.forEach(m => addMessage(m.role, m.content, null));
-        updatePinTagUI();
-        persistMessages();
-        updateBranchIndicator();
-      };
-      continueNo.onclick = () => {
-        localStorage.removeItem(STORAGE_KEY);
-        closeContinueModal();
-      };
+      messages = stored.messages.filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string');
+      conversationMeta.pinned = !!stored.pinned;
+      conversationMeta.tags = Array.isArray(stored.tags) ? [...stored.tags] : [];
+      messages.forEach(m => addMessage(m.role, m.content, null));
+      updatePinTagUI();
+      persistMessages();
+      updateBranchIndicator();
+    }
+    if (continueYes) continueYes.onclick = () => closeContinueModal();
+    if (continueNo) continueNo.onclick = () => closeContinueModal();
+    syncChatChrome();
+    if (!document.getElementById('onboarding-modal') || document.getElementById('onboarding-modal').style.display !== 'flex') {
+      document.getElementById('prompt')?.focus();
     }
 
     function getExportPayload() {
@@ -6050,6 +6497,7 @@
           messages.forEach(m => addMessage(m.role, m.content, null));
           updatePinTagUI();
           persistMessages();
+          syncChatChrome();
           alert('Chat imported successfully.');
         } catch (err) {
           alert('Invalid import file: ' + (err.message || 'Unknown error'));
@@ -6060,10 +6508,14 @@
     };
 
     promptInput.addEventListener('keydown', (event) => {
-      if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+      if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
         event.preventDefault();
         sendBtn.click();
       }
+    });
+    promptInput.addEventListener('input', () => {
+      promptInput.style.height = 'auto';
+      promptInput.style.height = Math.min(promptInput.scrollHeight, 160) + 'px';
     });
 
     if ('serviceWorker' in navigator) {
@@ -6099,7 +6551,6 @@
     });
 
     // --- Phase 27: In-App Notification Center ---
-    const NOTIFICATIONS_STORAGE_KEY = 'siskelbot-notifications';
     const NOTIFICATIONS_MAX = 100;
     const NOTIFICATIONS_POLL_MS = 30000;
     const notificationsList = document.getElementById('notifications-list');
@@ -6435,5 +6886,6 @@
       else if (type === 'success') navigator.vibrate([10, 50, 10]);
       else if (type === 'error') navigator.vibrate([20, 50, 20]);
     }
+  </script>
 </body>
 </html>

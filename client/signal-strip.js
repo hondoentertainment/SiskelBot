@@ -69,6 +69,9 @@ function injectStyles() {
       font-family: inherit;
     }
     .signal-strip[hidden] { display: none; }
+    @media (max-width: 720px) {
+      .signal-strip { display: none; }
+    }
     .signal-strip .signal-item {
       display: inline-flex;
       align-items: center;

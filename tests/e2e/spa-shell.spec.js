@@ -29,11 +29,9 @@ test.describe("SPA shell and command palette", () => {
     await expect(nav).toBeVisible();
     await expect(main).toBeVisible();
 
-    // Brand + search button are in the header.
+    // Brand is in the header. Command palette stays available via Meta/Ctrl+K.
     await expect(page.getByText("SiskelBot", { exact: false }).first()).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: /open command palette/i }),
-    ).toBeVisible();
+    await expect(page.getByRole("navigation", { name: /primary/i }).getByRole("link", { name: /chat/i })).toBeVisible();
   });
 
   test("Meta+K opens palette, typing filters, Enter navigates", async ({ page }) => {

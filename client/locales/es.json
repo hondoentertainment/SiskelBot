@@ -54,7 +54,7 @@
     "speakNew": "Leer nuevas respuestas",
     "template": "Plantilla",
     "systemPrompt": "Instrucciones del sistema (opcional o selecciona plantilla)",
-    "shortcutHint": "Atajo: Ctrl/Cmd + Enter para enviar",
+    "shortcutHint": "Enter para enviar · Shift+Enter para una nueva línea",
     "ready": "Listo"
   },
   "toolbar": {

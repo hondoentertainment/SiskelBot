@@ -3,10 +3,12 @@
  * Pure helpers formatStatus / sortRows / filterRows are exported for tests.
  */
 
+import { viewStylesheetHref } from "./view-css.js";
+
 const DEFAULT_API_BASE = "/api/v1";
 const DEFAULT_POLL_MS = 5000;
 const DEFAULT_LIMIT = 40;
-const CSS_HREF = new URL("./runs.css", import.meta.url).href;
+const CSS_HREF = viewStylesheetHref(import.meta.url, "runs.css");
 
 const STATUS_META = {
   running:   { label: "Running",   cls: "runs-badge runs-badge-running" },

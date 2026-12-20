@@ -12,6 +12,7 @@ export function createHeader() {
   el.setAttribute("role", "banner");
   el.innerHTML = `
     <a class="skip-link" href="#sb-main">Skip to main</a>
+    <button class="sb-header-nav-toggle" type="button" aria-label="Toggle navigation" data-action="toggle-nav">Menu</button>
     <div class="sb-brand">
       <span class="sb-brand-dot" aria-hidden="true"></span>
       <span class="sb-brand-name">SiskelBot</span>
@@ -19,7 +20,7 @@ export function createHeader() {
     <label class="sb-workspace-switcher" aria-label="Active workspace">
       <span class="sb-workspace-switcher-label" hidden>Workspace</span>
       <select class="sb-workspace-select" data-action="switch-workspace" disabled>
-        <option value="">No workspaces</option>
+        <option value="">Default workspace</option>
       </select>
     </label>
     <button class="sb-header-search" type="button"
@@ -53,7 +54,7 @@ export function createHeader() {
     if (items.length === 0) {
       const opt = document.createElement("option");
       opt.value = "";
-      opt.textContent = "No workspaces";
+      opt.textContent = "Default workspace";
       select.appendChild(opt);
       select.disabled = true;
       return;

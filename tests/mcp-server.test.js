@@ -32,6 +32,16 @@ test("handleMcpRequest initialize returns capabilities", async () => {
   assert.ok(result.capabilities);
 });
 
+test("handleMcpRequest ping returns an empty result", async () => {
+  const result = await handleMcpRequest("ping", {});
+  assert.deepEqual(result, {});
+});
+
+test("handleMcpRequest accepts initialized notifications", async () => {
+  const result = await handleMcpRequest("notifications/initialized", {});
+  assert.equal(result.accepted, true);
+});
+
 test("handleMcpRequest resources/list returns resources array", async () => {
   const result = await handleMcpRequest("resources/list", {});
   assert.ok(Array.isArray(result.resources));

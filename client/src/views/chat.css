@@ -4,7 +4,7 @@
   display: grid;
   grid-template-columns: 280px 1fr;
   height: 100%;
-  min-height: 480px;
+  min-height: 0;
   background: #0f172a;
   color: #e2e8f0;
   font: 14px/1.5 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
@@ -69,6 +69,7 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
 }
 
 .sb-chat-messages {
@@ -81,6 +82,45 @@
   color: #94a3b8;
   text-align: center;
   padding: 40px 0;
+}
+.sb-chat-empty {
+  max-width: 560px;
+  margin: 48px auto 0;
+  text-align: center;
+}
+.sb-chat-empty-title {
+  margin: 0 0 8px;
+  font-size: 1.35rem;
+  color: #e2e8f0;
+}
+.sb-chat-empty-copy {
+  margin: 0 0 16px;
+  color: #94a3b8;
+}
+.sb-chat-starters {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.sb-chat-add-doc {
+  width: 100%;
+  margin-top: 4px;
+  text-align: center;
+}
+.sb-chat-starter {
+  background: #1e293b;
+  color: #e2e8f0;
+  border: 1px solid #334155;
+  border-radius: 10px;
+  padding: 10px 12px;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+.sb-chat-starter:hover,
+.sb-chat-starter:focus-visible {
+  border-color: #60a5fa;
 }
 .sb-chat-msg {
   max-width: 720px;
@@ -99,6 +139,7 @@
   margin-bottom: 4px;
 }
 .sb-chat-msg-body { overflow-wrap: anywhere; }
+.sb-chat-copy { margin-top: 8px; font-size: 12px; padding: 4px 8px; }
 .sb-chat-msg-body p { margin: 0 0 8px 0; }
 .sb-chat-msg-body p:last-child { margin-bottom: 0; }
 .sb-chat-msg-body pre {
@@ -113,6 +154,11 @@
 .sb-chat-msg-body a { color: #60a5fa; }
 .sb-chat-error { color: #fca5a5; padding: 10px 12px; }
 
+.sb-chat-notes-hint {
+  color: #94a3b8;
+  font-size: 12px;
+  margin: 0 0 8px;
+}
 .sb-chat-composer {
   border-top: 1px solid #334155;
   padding: 10px 16px 14px;
@@ -131,17 +177,18 @@
 }
 .sb-chat-model:focus { outline: 2px solid #60a5fa; outline-offset: 2px; }
 
-.sb-chat-composer-row { display: flex; gap: 8px; }
+.sb-chat-composer-row { display: flex; gap: 8px; align-items: flex-end; }
 .sb-chat-input {
   flex: 1;
+  width: 100%;
   background: #0f172a;
   color: #e2e8f0;
   border: 1px solid #334155;
   border-radius: 6px;
   padding: 8px 10px;
   font: inherit;
-  resize: vertical;
-  min-height: 48px;
+  resize: none;
+  min-height: 56px;
 }
 .sb-chat-input:focus { outline: 2px solid #60a5fa; outline-offset: 2px; }
 

@@ -1,6 +1,7 @@
 /**
  * MCP (Model Context Protocol) HTTP transport routes.
  * POST /mcp — JSON-RPC endpoint for MCP messages
+ * GET /mcp — 405; Streamable HTTP clients should POST
  * GET /mcp/sse — SSE transport for streaming MCP
  */
 import { handleMcpRequest, getMcpCapabilities } from "../lib/mcp-server.js";
@@ -21,11 +22,11 @@ export function mountMcpRoutes(app, deps) {
 
   const mcpRateLimiter = rateLimit({
     windowMs: 60_000,
-    max: 30,
+    max: 120,
     standardHeaders: true,
     legacyHeaders: false,
     handler: (req, res) => {
-      apiError(res, 429, "RATE_LIMITED", "Too many MCP requests", "MCP calls are limited to 30 per minute.");
+      apiError(res, 429, "RATE_LIMITED", "Too many MCP requests", "MCP calls are limited to 120 per minute.");
     },
   });
 
@@ -71,6 +72,11 @@ export function mountMcpRoutes(app, deps) {
 
       const ctx = buildMcpCtx(req);
       const result = await handleMcpRequest(method, params || {}, ctx);
+      const isNotification = id === undefined || String(method).startsWith("notifications/");
+
+      if (isNotification) {
+        return res.status(202).end();
+      }
 
       if (result && result.error && typeof result.error === "object" && result.error.code) {
         return res.json({
@@ -92,6 +98,12 @@ export function mountMcpRoutes(app, deps) {
         id: req.body?.id ?? null,
       });
     }
+  });
+
+  // Streamable HTTP clients probe GET /mcp. This server answers JSON-RPC on POST.
+  app.get("/mcp", mcpRateLimiter, apiKeyAuth, requireScope("read"), (req, res) => {
+    res.setHeader("Allow", "POST");
+    return apiError(res, 405, "METHOD_NOT_ALLOWED", "Use POST /mcp for JSON-RPC", "Send MCP requests as POST /mcp. Legacy SSE is available at GET /mcp/sse.");
   });
 
   // GET /mcp/sse — SSE transport for streaming MCP

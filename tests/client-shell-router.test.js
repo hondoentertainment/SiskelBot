@@ -5,7 +5,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { compileRoute, matchRoute, resolve } from "../client/src/router.js";
+import { compileRoute, matchRoute, resolve, stripAppBase } from "../client/src/router.js";
 
 function buildTable(entries) {
   return entries.map(([pattern, loader]) => ({
@@ -104,4 +104,21 @@ test("resolve treats empty/undefined path as root", () => {
   ]);
   assert.equal(resolve(table, "").status, "match");
   assert.equal(resolve(table, undefined).status, "match");
+});
+
+test("stripAppBase removes the /app mount prefix", () => {
+  assert.equal(stripAppBase("/app"), "/");
+  assert.equal(stripAppBase("/app/"), "/");
+  assert.equal(stripAppBase("/app/chat"), "/chat");
+  assert.equal(stripAppBase("/app/runs/42?x=1"), "/runs/42?x=1");
+  assert.equal(stripAppBase("/chat"), "/chat");
+});
+
+test("resolve matches SPA routes mounted under /app", () => {
+  const table = buildTable([
+    ["/chat", () => "chat"],
+    ["/runs/:id", () => "run"]
+  ]);
+  assert.equal(resolve(table, "/app/chat").pattern, "/chat");
+  assert.deepEqual(resolve(table, "/app/runs/42").params, { id: "42" });
 });

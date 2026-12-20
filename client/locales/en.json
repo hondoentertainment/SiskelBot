@@ -17,7 +17,7 @@
     "status": "Status",
     "integrations": "Integrations",
     "usage": "Usage",
-    "knowledge": "Knowledge",
+    "knowledge": "Documents",
     "context": "Context",
     "recipes": "Recipes",
     "profile": "Profile",
@@ -98,7 +98,7 @@
     "backupRestoreHint": "Zip data to backups. Requires admin (QUOTA_ADMIN_USER_IDS or BACKUP_ADMIN_KEY).",
     "createBackup": "Create backup",
     "listBackups": "List backups",
-    "shortcutHint": "Press Ctrl/Cmd + Enter to send. Your deployment API key is stored only in this browser session."
+    "shortcutHint": "Press Enter to send, or Shift+Enter for a new line. Your deployment API key is stored only in this browser session."
   },
   "modal": {
     "continueChat": "Continue previous chat?",
@@ -148,7 +148,7 @@
   },
   "status": {
     "ready": "Ready",
-    "shortcutHint": "Shortcut: Ctrl/Cmd + Enter to send",
+    "shortcutHint": "Enter to send · Shift+Enter for a new line",
     "executing": "Executing...",
     "planning": "Planning...",
     "connecting": "Connecting...",

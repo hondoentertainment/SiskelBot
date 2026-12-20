@@ -2,15 +2,11 @@
  * Collapsible left navigation for the SPA shell.
  * Items highlight based on the current router path.
  */
-import { router } from "../router.js";
+import { router, stripAppBase } from "../router.js";
 
 const DEFAULT_ITEMS = [
-  { path: "/home", label: "Home", icon: "◉" },
   { path: "/chat", label: "Chat", icon: "◎" },
-  { path: "/advice.html", label: "Advice", icon: "◇", external: true },
-  { path: "/runs", label: "Operator", icon: "▷" },
-  { path: "/knowledge", label: "Knowledge", icon: "□" },
-  { path: "/recipes", label: "Recipes", icon: "≡" }
+  { path: "/knowledge", label: "Documents", icon: "□" }
 ];
 
 export function createNav(items = DEFAULT_ITEMS) {
@@ -57,7 +53,7 @@ export function createNav(items = DEFAULT_ITEMS) {
   el.appendChild(collapseBtn);
 
   function setActive(path) {
-    const current = (path || "").split("?")[0];
+    const current = stripAppBase(path || "").split("?")[0];
     entries.forEach(({ item, a }) => {
       const isActive = current === item.path || current.startsWith(item.path + "/");
       a.classList.toggle("is-active", isActive);

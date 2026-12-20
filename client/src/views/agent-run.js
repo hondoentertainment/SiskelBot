@@ -28,10 +28,11 @@
 
 import { renderTrajectoryTree } from "./inspector-content.js";
 import { buildTree, renderTreeHtml, updateNodeInTree } from "./subagent-tree.js";
+import { viewStylesheetHref } from "./view-css.js";
 
 const DEFAULT_API_BASE = "/api/v1";
 const MAX_TIMELINE_EVENTS = 500;
-const CSS_HREF = new URL("./agent-run.css", import.meta.url).href;
+const CSS_HREF = viewStylesheetHref(import.meta.url, "agent-run.css");
 const ARTIFACT_TEXT_PREVIEW_BYTES = 20 * 1024; // truncate text / json previews at 20 KB
 
 function pushTrajectoryToInspector(events) {
