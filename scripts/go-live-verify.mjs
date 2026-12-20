@@ -16,7 +16,7 @@ const STRICT = process.argv.includes("--strict") || process.env.GO_LIVE_STRICT =
 /** Probes that must pass for any deployment. */
 const CRITICAL = new Set(["health/live", "config", "billing/plans", "account.html", "pricing.html"]);
 /** Probes that pass only after GO_LIVE flags (Stripe, enforcement, durable storage). */
-const COMMERCIAL = new Set(["health/deep", "entitlements", "auth", "quota", "stripe", "storage"]);
+const COMMERCIAL = new Set(["health/deep", "entitlements", "auth", "quota", "stripe", "storage", "oauth", "chat-auth"]);
 
 /** @param {string} path */
 function url(path) {
@@ -78,6 +78,34 @@ async function main() {
     await probe("auth", async () => {
       const ok = STRICT ? configJson?.requiresApiKey === true : true;
       return { ok, detail: `requiresApiKey=${configJson?.requiresApiKey}` };
+    })
+  );
+
+  results.push(
+    await probe("oauth", async () => {
+      const providers = configJson?.oauthProviders || {};
+      const enabled = Boolean(providers.github || providers.google);
+      const ok = STRICT ? enabled : true;
+      return { ok, detail: `github=${Boolean(providers.github)} google=${Boolean(providers.google)}` };
+    })
+  );
+
+  results.push(
+    await probe("chat-auth", async () => {
+      const r = await fetch(url("/v1/chat/completions"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: configJson?.modelPlaceholder || "gpt-4o-mini",
+          messages: [{ role: "user", content: "ping" }],
+          stream: false,
+          max_tokens: 1,
+        }),
+      });
+      if (configJson?.requiresApiKey) {
+        return { ok: r.status === 401, detail: `status=${r.status}` };
+      }
+      return { ok: r.status !== 401, detail: `status=${r.status}` };
     })
   );
 

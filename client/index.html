@@ -2534,7 +2534,7 @@
       const extra = {
         QUOTA_EXCEEDED: 'Try another workspace or wait until the quota period resets.',
         PLAN_UPGRADE_REQUIRED: 'This feature requires a higher plan. Upgrade on the pricing page.',
-        AUTH_REQUIRED: 'Add a deployment or user API key in Settings, or sign in with OAuth.',
+        AUTH_REQUIRED: 'Sign in, or add an API key in Settings.',
         AUTH_INVALID: 'Check the user API key in Settings.',
         NOT_AUTHENTICATED: 'Sign in or provide a valid API key.',
         FEATURE_DISABLED: errData.hint || 'This feature is disabled on the server.',
@@ -2546,16 +2546,7 @@
 
     function maybeShowOnboarding() {
       try {
-        if (localStorage.getItem(ONBOARDING_DONE_KEY) === '1') return;
-        const m = document.getElementById('onboarding-modal');
-        if (!m) return;
-        m.style.display = 'flex';
-        const mh = document.getElementById('onboarding-metrics-hint');
-        if (mh && config && config.prometheusEnabled) {
-          mh.style.display = 'block';
-          mh.textContent = 'Operators: Prometheus metrics at ' + (config.prometheusPath || '/metrics') + ' (ENABLE_METRICS=1).';
-        }
-        document.getElementById('onboarding-dismiss')?.focus();
+        localStorage.setItem(ONBOARDING_DONE_KEY, '1');
       } catch (_) {}
     }
 
@@ -6017,6 +6008,7 @@
         const res = await fetch('/v1/swarm', {
           method: 'POST',
           headers,
+          credentials: 'include',
           body: JSON.stringify({ query: userText, specialists, allowExecution, workspace }),
         });
         removeTypingIndicator();
@@ -6166,6 +6158,7 @@
           const res = await fetch(API, {
             method: 'POST',
             headers,
+            credentials: 'include',
             body: payload,
             signal,
           });

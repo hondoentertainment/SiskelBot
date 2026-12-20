@@ -13,14 +13,53 @@ import { viewStylesheetHref } from "./view-css.js";
 
 const DEFAULT_API_BASE = "/api/v1";
 const DEFAULT_WORKSPACE = "default";
-const MODEL_OPTIONS = ["llama3.2", "llama3.1", "gpt-4o-mini", "gpt-4o"];
+const FALLBACK_MODEL_OPTIONS = ["llama3.2", "llama3.1", "gpt-4o-mini", "gpt-4o"];
 const STARTER_PROMPTS = [
   "What can you help me with?",
   "Summarize the documents in this workspace.",
   "Help me plan my next task in three steps.",
 ];
 const MODEL_STORAGE_KEY = "siskelbot:chat:model";
+const SESSION_API_KEY = "siskelbot-api-key";
+const SESSION_USER_API_KEY = "siskelbot-user-api-key";
+const AUTH_ERROR = "Sign in, or add an API key.";
 const CSS_HREF = viewStylesheetHref(import.meta.url, "chat.css");
+
+function readSessionValue(key) {
+  try {
+    const v = globalThis.sessionStorage?.getItem(key);
+    return typeof v === "string" ? v.trim() : "";
+  } catch {
+    return "";
+  }
+}
+
+function spaAuthHeaders(base) {
+  const headers = { ...(base || {}) };
+  const apiKey = readSessionValue(SESSION_API_KEY);
+  const userKey = readSessionValue(SESSION_USER_API_KEY);
+  if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+  if (userKey) headers["x-user-api-key"] = userKey;
+  return headers;
+}
+
+function spaFetch(url, opts = {}) {
+  return fetch(url, {
+    ...opts,
+    credentials: "include",
+    headers: spaAuthHeaders(opts.headers),
+  });
+}
+
+function normalizeModelList(list) {
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  for (const item of list) {
+    const name = String(item || "").trim();
+    if (name && !out.includes(name)) out.push(name);
+  }
+  return out;
+}
 
 function pushChatSignalsToInspector(signals) {
   try {
@@ -202,7 +241,8 @@ function h(tag, attrs, ...children) {
 }
 
 async function jsonFetch(url, opts) {
-  const res = await fetch(url, { credentials: "same-origin", ...opts });
+  const res = await spaFetch(url, opts || {});
+  if (res.status === 401) throw new Error(AUTH_ERROR);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
 }
@@ -211,6 +251,9 @@ export default function mount(el, ctx = {}) {
   ensureStylesheet();
   const apiBase = ctx.apiBase || DEFAULT_API_BASE;
   const workspace = ctx.workspace || DEFAULT_WORKSPACE;
+
+  let modelOptions = FALLBACK_MODEL_OPTIONS.slice();
+  let defaultModel = FALLBACK_MODEL_OPTIONS[0];
 
   // State
   const state = {
@@ -243,11 +286,8 @@ export default function mount(el, ctx = {}) {
   const main = h("section", { class: "sb-chat-main" });
   const messagesEl = h("div", { class: "sb-chat-messages", onscroll: onMessagesScroll });
   const composer = h("form", { class: "sb-chat-composer", onsubmit: onSubmit });
-  const modelPicker = h("select", { class: "sb-chat-model", onchange: onModelChange },
-    ...MODEL_OPTIONS.map((m) =>
-      h("option", { value: m, selected: m === state.model ? "selected" : null }, m),
-    ),
-  );
+  const modelPicker = h("select", { class: "sb-chat-model", onchange: onModelChange });
+  fillModelPicker();
   const textarea = h("textarea", {
     class: "sb-chat-input",
     rows: "2",
@@ -266,7 +306,10 @@ export default function mount(el, ctx = {}) {
   root.appendChild(sidebar);
   root.appendChild(main);
 
+  const configReady = loadChatConfig();
+
   // Initial load
+  configReady.catch(() => {});
   loadConversations().catch((err) => renderError("Failed to load conversations: " + err.message));
   loadNotesForPrompt("").then((notes) => {
     state.availableNotes = notes.titles;
@@ -423,6 +466,7 @@ export default function mount(el, ctx = {}) {
   }
 
   async function streamCompletion(assistantMsg) {
+    await configReady;
     const requestId =
       (globalThis.crypto && typeof globalThis.crypto.randomUUID === "function")
         ? globalThis.crypto.randomUUID()
@@ -462,12 +506,14 @@ export default function mount(el, ctx = {}) {
           : undefined,
       });
     };
-    const res = await fetch("/v1/chat/completions", {
+    const res = await spaFetch("/v1/chat/completions", {
       method: "POST",
-      credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
+    if (res.status === 401) {
+      throw new Error(AUTH_ERROR);
+    }
     if (!res.ok || !res.body) {
       throw new Error(`HTTP ${res.status}`);
     }
@@ -525,7 +571,7 @@ export default function mount(el, ctx = {}) {
     if (query && String(query).trim()) {
       try {
         const params = new URLSearchParams({ q: String(query).trim(), workspace });
-        const res = await fetch(`/api/knowledge/search?${params}`, { credentials: "same-origin" });
+        const res = await spaFetch(`/api/knowledge/search?${params}`);
         const data = res.ok ? await res.json() : null;
         const snippets = [];
         const seen = new Set();
@@ -700,16 +746,55 @@ export default function mount(el, ctx = {}) {
     return d.toLocaleString();
   }
 
-  function readModel() {
+  function readStoredModel() {
     try {
       const v = globalThis.localStorage?.getItem(MODEL_STORAGE_KEY);
-      if (v && MODEL_OPTIONS.includes(v)) return v;
-    } catch { /* noop */ }
-    return MODEL_OPTIONS[0];
+      return typeof v === "string" ? v.trim() : "";
+    } catch {
+      return "";
+    }
+  }
+
+  function readModel() {
+    const stored = readStoredModel();
+    if (stored && modelOptions.includes(stored)) return stored;
+    if (defaultModel && modelOptions.includes(defaultModel)) return defaultModel;
+    return modelOptions[0] || FALLBACK_MODEL_OPTIONS[0];
   }
 
   function writeModel(v) {
     try { globalThis.localStorage?.setItem(MODEL_STORAGE_KEY, v); } catch { /* noop */ }
+  }
+
+  function fillModelPicker() {
+    modelPicker.innerHTML = "";
+    for (const m of modelOptions) {
+      modelPicker.appendChild(h("option", { value: m, selected: m === state.model ? "selected" : null }, m));
+    }
+    modelPicker.value = state.model;
+  }
+
+  function applyConfigModels(cfg) {
+    const presets = normalizeModelList(cfg?.modelPresets);
+    if (presets.length) modelOptions = presets;
+    const placeholder = typeof cfg?.modelPlaceholder === "string" ? cfg.modelPlaceholder.trim() : "";
+    if (placeholder) {
+      defaultModel = placeholder;
+      if (!modelOptions.includes(placeholder)) modelOptions = [placeholder, ...modelOptions];
+    } else {
+      defaultModel = modelOptions[0] || FALLBACK_MODEL_OPTIONS[0];
+    }
+    state.model = readModel();
+    fillModelPicker();
+  }
+
+  async function loadChatConfig() {
+    try {
+      const res = await fetch("/config", { credentials: "same-origin", headers: { accept: "application/json" } });
+      if (!res.ok) return;
+      const cfg = await res.json().catch(() => null);
+      if (cfg) applyConfigModels(cfg);
+    } catch { /* keep fallback models */ }
   }
 
   // Return a teardown for shells that support it.
