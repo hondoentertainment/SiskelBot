@@ -114,7 +114,7 @@ test("a failed replay leaves no trace in a cleared chat, or in one opened meanwh
     await page.fill("#prompt", text);
     await page.press("#prompt", "Enter");
     await expect(page.locator("#offline-queue-badge")).toHaveText("(1 queued)");
-    await page.evaluate(() => clearHistory());
+    await page.evaluate(() => window.clearHistory());
   };
   const reconnect = async () => {
     release = null;
@@ -131,11 +131,11 @@ test("a failed replay leaves no trace in a cleared chat, or in one opened meanwh
   await context.setOffline(true);
   await reconnect();
   await page.evaluate(() => {
-    clearHistory();
-    addMessage("user", "From another chat");
+    window.clearHistory();
+    window.addMessage("user", "From another chat");
   });
   release();
   await expect(page.locator("#send")).toBeEnabled();
-  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await page.evaluate(() => new Promise((done) => window.requestAnimationFrame(() => window.requestAnimationFrame(done))));
   await expect(page.locator(".message", { hasText: "From another chat" })).toBeVisible();
 });
