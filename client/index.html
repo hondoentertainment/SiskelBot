@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0f172a">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="manifest" href="/app.webmanifest">
   <title>Siskel Bot</title>
   <style>
@@ -201,6 +202,11 @@
     .message.assistant .message-content em {
       font-style: italic;
     }
+    .message-sources { margin-top: 0.6rem; padding-top: 0.5rem; border-top: 1px solid #334155; font-size: 0.8125rem; }
+    .message-sources-label { color: #94a3b8; margin: 0 0 0.3rem; }
+    .message-sources details { margin: 0.25rem 0; }
+    .message-sources summary { cursor: pointer; color: #93c5fd; overflow-wrap: anywhere; }
+    .message-sources blockquote { margin: 0.35rem 0 0.5rem; padding: 0.4rem 0.7rem; border-left: 3px solid #475569; color: #cbd5e1; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 14rem; overflow-y: auto; }
     .message-meta {
       font-size: 0.7rem;
       color: #64748b;
@@ -1503,8 +1509,8 @@
     #approval-modal .btn-cancel { background: #334155; color: #e2e8f0; }
   </style>
   <script src="/i18n.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="/third-party/purify-3.5.2.min.js"></script>
+  <script src="/third-party/marked-18.4.4.umd.js"></script>
   <script src="/templates.js"></script>
   <script src="/use-cases.js"></script>
 </head>
@@ -1719,7 +1725,7 @@
       <details id="knowledge-toggle">
         <summary class="header-button">Documents</summary>
         <div id="knowledge-panel" class="panel-content">
-          <p class="panel-hint">Paste notes here. Chat uses them when answering and can cite the document title.</p>
+          <p class="panel-hint">Paste notes or add files (PDF, Word, Excel, HTML, text). Chat finds the parts that match your question and shows them under the answer.</p>
           <label class="knowledge-include-toggle" title="Use documents when answering">
             <input type="checkbox" id="use-knowledge" aria-describedby="use-knowledge-hint" checked />
             Use documents in chat
@@ -1731,7 +1737,7 @@
             <label for="knowledge-title" class="sr-only">Optional title</label>
             <input type="text" id="knowledge-title" placeholder="Optional title" aria-label="Document title">
             <div class="knowledge-add-actions">
-              <input type="file" id="knowledge-file" accept=".txt,.md,.json,.csv" aria-label="Upload file" style="display:none">
+              <input type="file" id="knowledge-file" accept=".txt,.md,.json,.csv,.pdf,.docx,.xlsx,.html,.htm" multiple aria-label="Upload files" style="display:none">
               <button id="knowledge-upload-btn" type="button" class="header-button">Add from file</button>
               <button id="knowledge-index-btn" type="button" class="header-button">Add</button>
               <label class="knowledge-embed-toggle" title="Store embeddings for semantic search (requires OPENAI_API_KEY)">
@@ -2164,8 +2170,7 @@
   <script src="/js/stream-ui-batch.js"></script>
   <script src="/js/agent-traces.js"></script>
   <script src="/js/stream-metrics.js"></script>
-  <script src="/js/ws-reconnect.js"></script>
-  <script src="/js/offline-queue.js"></script>
+  <script type="module" src="/js/offline-queue.js"></script>
   <script src="/js/ot-client.js"></script>
   <script type="module" src="/signal-strip.js"></script>
   <script>
@@ -2511,7 +2516,9 @@
     function getStorageHeaders() {
       const h = { 'Content-Type': 'application/json' };
       const userKey = userApiKeyInput?.value?.trim();
+      const deploymentKey = clientApiKeyInput?.value?.trim();
       if (userKey) h['x-user-api-key'] = userKey;
+      else if (deploymentKey) h['x-api-key'] = deploymentKey;
       return h;
     }
     function getStorageFetchOptions(extra) {
@@ -4725,12 +4732,14 @@
             replaceByTitle: true,
           }),
         }));
-        if (!res.ok) {
-          const data = await res.json().catch(() => ({}));
-          console.warn('Knowledge index failed:', data.error || res.statusText);
-        }
+        if (res.ok) return null;
+        const data = await res.json().catch(() => ({}));
+        const message = [data.error || res.statusText || 'Could not save document', data.hint].filter(Boolean).join('. ');
+        console.warn('Knowledge index failed:', message);
+        return message;
       } catch (e) {
         console.warn('SiskelBot: failed to index context doc', e);
+        return e.message || 'Could not reach the server.';
       }
     }
 
@@ -4821,49 +4830,113 @@
       });
     }
 
+    function untitledDocumentName(content) {
+      const firstLine = content.split('\n').find((line) => line.trim()) || '';
+      const base = firstLine.replace(/^[#>*\-\s]+/, '').replace(/[[\]]/g, '').trim().slice(0, 60) || 'Untitled';
+      const taken = new Set(loadContextDocuments().map((d) => String(d.title || '').toLowerCase()));
+      let name = base;
+      for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${base} (${n})`;
+      return name;
+    }
+
+    async function saveDocument(title, content) {
+      const workspace = getSelectedWorkspace();
+      const res = await fetch('/api/context', getStorageFetchOptions({
+        method: 'POST',
+        body: JSON.stringify({ title, content, workspace }),
+      }));
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || 'Could not save document');
+      }
+      const saved = await res.json().catch(() => null);
+      const removeCopy = (id) =>
+        fetch(`/api/context/${encodeURIComponent(id)}?workspace=${encodeURIComponent(workspace)}`, getStorageFetchOptions({ method: 'DELETE' })).then((r) => r.ok, () => false);
+      const failure = await indexContextDoc({ title, content });
+      if (failure) {
+        const removed = saved?.id && (await removeCopy(saved.id));
+        throw new Error(removed ? failure : `${failure} It may still appear in your list after a reload.`);
+      }
+      const docs = loadContextDocuments();
+      const replaced = docs.filter((d) => String(d.title || '').trim() === title);
+      for (const old of replaced) removeCopy(old.id);
+      const kept = docs.filter((d) => !replaced.includes(d));
+      kept.push({ id: saved?.id || crypto.randomUUID(), title, content, createdAt: new Date().toISOString() });
+      saveContextDocuments(kept);
+      return replaced.length > 0;
+    }
+
+    function finishAddingDocuments(message) {
+      renderContextList();
+      renderKnowledgeList();
+      const useKnowledge = document.getElementById('use-knowledge');
+      if (useKnowledge) useKnowledge.checked = true;
+      try { localStorage.setItem(USE_KNOWLEDGE_STORAGE_KEY, '1'); } catch (_) {}
+      setKnowledgeStatus(message);
+      announce(message);
+      const toggle = document.getElementById('knowledge-toggle');
+      if (toggle) toggle.open = false;
+      syncChatChrome();
+      showNotice(message + ' Ask a question about it.', 'info');
+      document.getElementById('prompt')?.focus();
+    }
+
     async function addDocumentFromPanel() {
       const paste = document.getElementById('knowledge-paste');
       const titleInput = document.getElementById('knowledge-title');
       const content = (paste?.value || '').trim();
-      const title = (titleInput?.value || '').trim() || 'Untitled';
       if (!content) {
         setKnowledgeStatus('Paste some notes first.');
         paste?.focus();
         return;
       }
+      const title = (titleInput?.value || '').replace(/[[\]]/g, '').trim() || untitledDocumentName(content);
       setKnowledgeStatus('Saving…');
-      const workspace = getSelectedWorkspace();
       try {
-        await indexContextDoc({ title, content });
-        const res = await fetch('/api/context', getStorageFetchOptions({
-          method: 'POST',
-          body: JSON.stringify({ title, content, workspace }),
-        }));
-        const saved = res.ok ? await res.json().catch(() => null) : null;
-        const docs = loadContextDocuments();
-        docs.push({
-          id: (saved && saved.id) || crypto.randomUUID(),
-          title,
-          content,
-          createdAt: new Date().toISOString(),
-        });
-        saveContextDocuments(docs);
-        renderContextList();
+        const updated = await saveDocument(title, content);
         if (paste) paste.value = '';
         if (titleInput) titleInput.value = '';
-        const useKnowledge = document.getElementById('use-knowledge');
-        if (useKnowledge) useKnowledge.checked = true;
-        try { localStorage.setItem(USE_KNOWLEDGE_STORAGE_KEY, '1'); } catch (_) {}
-        await renderKnowledgeList();
-        setKnowledgeStatus('Saved. Chat can use this document.');
-        announce('Document added');
-        const toggle = document.getElementById('knowledge-toggle');
-        if (toggle) toggle.open = false;
-        syncChatChrome();
-        showNotice('Document saved. Ask a question about it.', 'info');
-        document.getElementById('prompt')?.focus();
+        finishAddingDocuments(updated ? `Updated “${title}”.` : `Saved “${title}”.`);
       } catch (err) {
-        setKnowledgeStatus(err.message || 'Could not save document.');
+        setKnowledgeStatus('Not saved. ' + (err.message || 'Try again.'));
+      }
+    }
+
+    async function readDocumentFile(file) {
+      if (!/\.(pdf|docx|xlsx|html?)$/i.test(file.name || '')) return file.text();
+      const body = new FormData();
+      body.append('file', file);
+      const headers = getStorageHeaders();
+      delete headers['Content-Type'];
+      const res = await fetch('/api/documents/extract', { method: 'POST', headers, credentials: 'include', body });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error([data.error || 'Could not read file', data.hint].filter(Boolean).join('. '));
+      return data.text || '';
+    }
+
+    async function addDocumentFiles(files) {
+      const added = [];
+      const failed = [];
+      for (const file of files) {
+        setKnowledgeStatus(`Reading ${file.name}…`);
+        const title = (file.name || 'Uploaded').replace(/\.[^.]+$/, '').replace(/[[\]]/g, '').trim() || 'Uploaded';
+        try {
+          const content = (await readDocumentFile(file)).trim();
+          if (!content) throw new Error('The file is empty.');
+          await saveDocument(title, content);
+          added.push(title);
+        } catch (err) {
+          failed.push(`${file.name}: ${err.message || 'could not be read'}`);
+        }
+      }
+      const summary = added.length === 1 ? `Saved “${added[0]}”.` : `Saved ${added.length} documents.`;
+      if (failed.length) {
+        renderContextList();
+        renderKnowledgeList();
+        syncChatChrome();
+        setKnowledgeStatus((added.length ? summary + ' ' : '') + 'Not saved: ' + failed.join(' '));
+      } else if (added.length) {
+        finishAddingDocuments(summary);
       }
     }
 
@@ -4886,26 +4959,9 @@
       const fileInput = document.getElementById('knowledge-file');
       document.getElementById('knowledge-upload-btn')?.addEventListener('click', () => fileInput?.click());
       fileInput?.addEventListener('change', async (e) => {
-        const file = e.target?.files?.[0];
-        if (!file) return;
-        const titleInput = document.getElementById('knowledge-title');
-        const paste = document.getElementById('knowledge-paste');
-        if (titleInput && !titleInput.value.trim()) {
-          titleInput.value = (file.name || 'Uploaded').replace(/\.[^.]+$/, '') || 'Uploaded';
-        }
-        try {
-          const text = await new Promise((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(String(reader.result || ''));
-            reader.onerror = () => reject(new Error('Failed to read file'));
-            reader.readAsText(file);
-          });
-          if (paste) paste.value = text;
-          await addDocumentFromPanel();
-        } catch (err) {
-          setKnowledgeStatus(err.message || 'Could not read file.');
-        }
+        const files = [...(e.target?.files || [])];
         e.target.value = '';
+        await addDocumentFiles(files);
       });
       document.getElementById('knowledge-search-btn')?.addEventListener('click', async () => {
         const q = (document.getElementById('knowledge-search')?.value || '').trim();
@@ -4948,50 +5004,97 @@
       } catch (_) {}
     }
 
-    function getContextForApi() {
-      const docs = loadContextDocuments();
+    const MAX_CONTEXT_CHARS = 6000;
+    const MAX_PASSAGES = 6;
+    let retrievedPassages = [];
+
+    function toApiMessages(list) {
+      return list.map(({ role, content }) => ({ role, content }));
+    }
+
+    function retrievalQuery(userPrompt) {
+      const text = String(userPrompt || '').trim();
+      if (text.split(/\s+/).length > 5) return text.slice(0, 500);
+      const previous = messages.slice(0, -1).reverse().find((m) => m.role === 'user' && typeof m.content === 'string');
+      return (previous ? text + ' ' + previous.content : text).slice(0, 500);
+    }
+
+    async function searchDocuments(q, semantic) {
+      const params = new URLSearchParams({ q, workspace: getSelectedWorkspace() });
+      if (semantic) params.set('semantic', '1');
+      else {
+        params.set('snippetLength', '900');
+        params.set('perDoc', '3');
+      }
+      try {
+        const res = await fetch(`/api/knowledge/search?${params}`, getStorageFetchOptions());
+        const data = res.ok ? await res.json() : null;
+        return data?.snippets || [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    async function findPassages(userPrompt) {
+      const q = retrievalQuery(userPrompt);
+      if (!q) return [];
+      const useSemantic = document.getElementById('context-use-semantic')?.checked === true;
+      let found = useSemantic ? await searchDocuments(q, true) : [];
+      if (!found.length) found = await searchDocuments(q, false);
+      return found.slice(0, MAX_PASSAGES).map((s) => ({ title: s.title || 'Untitled', snippet: s.snippet || '' }));
+    }
+
+    function documentOverview() {
+      const docs = loadContextDocuments().filter((d) => String(d.content || '').trim());
       if (!docs.length) return '';
-      return docs.map((d) => `Title: ${(d.title || 'Context').trim()}\n${String(d.content || '').trim()}`).filter(Boolean).join('\n\n');
+      const share = Math.max(200, Math.floor(MAX_CONTEXT_CHARS / docs.length));
+      return docs.slice(0, Math.floor(MAX_CONTEXT_CHARS / share)).map((d) => {
+        const text = String(d.content).trim();
+        return `[${(d.title || 'Untitled').trim()}]\n${text.length > share ? text.slice(0, share) + '…' : text}`;
+      }).join('\n\n');
+    }
+
+    function pickSources(answer, passages) {
+      if (!passages.length) return null;
+      const text = String(answer || '').toLowerCase();
+      const cited = passages.filter((p) => text.includes('[' + p.title.toLowerCase() + ']'));
+      return cited.length ? { cited: true, items: cited } : { cited: false, items: passages.slice(0, 3) };
+    }
+
+    function renderSources(el, sources) {
+      if (!el || !Array.isArray(sources?.items) || !sources.items.length) return;
+      el.querySelector('.message-sources')?.remove();
+      const byTitle = new Map();
+      for (const item of sources.items) {
+        const title = String(item?.title || 'Untitled');
+        byTitle.set(title, [...(byTitle.get(title) || []), String(item?.snippet || '')]);
+      }
+      const box = document.createElement('div');
+      box.className = 'message-sources';
+      const label = sources.cited ? 'Sources' : 'Passages found in your documents (not cited in the answer)';
+      box.innerHTML = `<p class="message-sources-label">${label}</p>` + [...byTitle].map(([title, snippets]) =>
+        `<details><summary>${escapeHtml(title)}</summary>${snippets.map((s) => `<blockquote>${escapeHtml(s)}</blockquote>`).join('')}</details>`
+      ).join('');
+      el.appendChild(box);
+      scrollToBottom();
     }
 
     async function buildApiMessages(userPrompt) {
       let systemContent = getSystemPromptContent();
       const useRag = document.getElementById('context-use-rag')?.checked === true;
-      const docs = loadContextDocuments();
       const useKnowledge = document.getElementById('use-knowledge')?.checked !== false;
-      if (docs.length > 0 || useKnowledge) {
-        let contextBlock = '';
-        if ((useRag || useKnowledge) && userPrompt && String(userPrompt).trim()) {
-          try {
-            const useSemantic = document.getElementById('context-use-semantic')?.checked === true;
-            const q = encodeURIComponent(String(userPrompt).trim());
-            const params = new URLSearchParams({ q, workspace: getSelectedWorkspace() });
-            if (useSemantic) params.set('semantic', '1');
-            const res = await fetch(`/api/knowledge/search?${params}`, getStorageFetchOptions());
-            const data = res.ok ? await res.json() : null;
-            const snippets = [];
-            const seenSnippets = new Set();
-            for (const s of data?.snippets || []) {
-              const key = String(s?.title || '').trim().toLowerCase() + '\n' + String(s?.snippet || '');
-              if (seenSnippets.has(key)) continue;
-              seenSnippets.add(key);
-              snippets.push(s);
-            }
-            if (snippets.length > 0) {
-              const topK = 5;
-              contextBlock = 'Relevant notes:\n\n' + snippets.slice(0, topK).map(s => (s.title ? `[${s.title}] ` : '') + (s.snippet || '')).join('\n\n');
-            }
-          } catch (_) {}
-        }
-        if (!contextBlock) contextBlock = getContextForApi();
-        if (contextBlock) {
-          const citeHint = 'Use the notes below when they help. When you use a document, cite its title in square brackets, for example [Parking].';
-          systemContent = (systemContent ? systemContent + '\n\n' : '') + citeHint + '\n\nDocuments:\n' + contextBlock;
-        }
+      const useDocuments = useRag || useKnowledge;
+      retrievedPassages = useDocuments ? await findPassages(userPrompt) : [];
+      const contextBlock = !useDocuments ? '' : retrievedPassages.length
+        ? retrievedPassages.map((p) => `[${p.title}]\n${p.snippet}`).join('\n\n')
+        : documentOverview();
+      if (contextBlock) {
+        const rules = 'Use the document passages below when they help. After each fact you take from a document, cite its title in square brackets, for example [Parking]. If the passages do not answer the question, say so, and do not guess what a document says.';
+        systemContent = (systemContent ? systemContent + '\n\n' : '') + rules + '\n\nDocuments:\n' + contextBlock;
       }
       const apiMessages = [];
       if (systemContent) apiMessages.push({ role: 'system', content: systemContent });
-      return apiMessages.concat(messages);
+      return apiMessages.concat(toApiMessages(messages));
     }
 
     function emptyStateCopy() {
@@ -5107,7 +5210,7 @@
       conversationMeta.tags = Array.isArray(conv.tags) ? [...conv.tags] : [];
       currentConversationId = conv.id;
       while (chatContainer.firstChild) chatContainer.removeChild(chatContainer.firstChild);
-      messages.forEach(m => addMessage(m.role, m.content, null));
+      messages.forEach(m => renderSources(addMessage(m.role, m.content, null), m.sources));
       updatePinTagUI();
       persistMessages();
       syncChatChrome();
@@ -5918,7 +6021,7 @@
         showNotice('Type a goal or send a message first to plan a task', 'warning', false);
         return;
       }
-      let planMessages = messages.slice();
+      let planMessages = toApiMessages(messages);
       if (draft && (!planMessages.length || planMessages[planMessages.length - 1]?.content !== draft)) {
         planMessages = planMessages.concat([{ role: 'user', content: draft }]);
       }
@@ -6018,7 +6121,7 @@
           addMessage('assistant', '**Tool swarm failed**\n\n' + msg, null).classList.add('error-message');
           showNotice(msg, 'error', true);
           setConnectionStatus('Error');
-          return;
+          return false;
         }
         const md = formatToolSwarmMarkdown(data);
         const metaParts = [];
@@ -6034,11 +6137,13 @@
           addLocalNotification('swarm_completed', 'Tool swarm finished', (data.query || '').slice(0, 120));
         }
         setConnectionStatus(window.SiskelI18n && SiskelI18n.t ? SiskelI18n.t('status.ready') : 'Ready');
+        return true;
       } catch (err) {
         removeTypingIndicator();
         addMessage('assistant', '**Tool swarm failed**\n\n' + (err.message || 'Network error'), null).classList.add('error-message');
         showNotice(err.message || 'Request failed', 'error', true);
         setConnectionStatus('Error');
+        return false;
       } finally {
         sendBtn.disabled = false;
       }
@@ -6055,8 +6160,7 @@
           return;
         }
         if (typeof haptic === 'function') haptic('send');
-        await runToolSwarmRequest(prompt);
-        return;
+        return runToolSwarmRequest(prompt);
       }
 
       if (!prompt && !attachedImages.length) return;
@@ -6141,6 +6245,7 @@
       const payload = JSON.stringify(payloadObj);
 
       let lastError = null;
+      let failed = false;
       for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
         try {
           assistantSseStreaming = false;
@@ -6326,7 +6431,9 @@
             updateAssistantContent(assistantEl, content, meta);
           }
 
-          messages.push({ role: 'assistant', content: content });
+          const sources = pickSources(content, retrievedPassages);
+          messages.push(sources ? { role: 'assistant', content: content, sources } : { role: 'assistant', content: content });
+          renderSources(assistantEl, sources);
           persistMessages();
           setConnectionStatus(window.SiskelI18n && SiskelI18n.t ? SiskelI18n.t('status.ready') : 'Ready');
           if (typeof haptic === 'function') haptic('success');
@@ -6367,6 +6474,8 @@
           showNotice(lastError?.message || err.message, 'error', true);
           setConnectionStatus('Error');
           if (typeof haptic === 'function') haptic('error');
+          failed = true;
+          break;
         }
       }
 
@@ -6374,6 +6483,7 @@
       sendBtn.disabled = false;
       stopBtn.style.display = 'none';
       scrollToBottom();
+      return !failed;
     };
 
     // --- Init: Continue previous chat? ---
@@ -6418,7 +6528,7 @@
       messages = stored.messages.filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string');
       conversationMeta.pinned = !!stored.pinned;
       conversationMeta.tags = Array.isArray(stored.tags) ? [...stored.tags] : [];
-      messages.forEach(m => addMessage(m.role, m.content, null));
+      messages.forEach(m => renderSources(addMessage(m.role, m.content, null), m.sources));
       updatePinTagUI();
       persistMessages();
       updateBranchIndicator();
@@ -6487,7 +6597,7 @@
           conversationMeta.pinned = pinned;
           conversationMeta.tags = tags;
           while (chatContainer.firstChild) chatContainer.removeChild(chatContainer.firstChild);
-          messages.forEach(m => addMessage(m.role, m.content, null));
+          messages.forEach(m => renderSources(addMessage(m.role, m.content, null), m.sources));
           updatePinTagUI();
           persistMessages();
           syncChatChrome();
@@ -6783,7 +6893,8 @@
     window.addEventListener('offline', updateOfflineUI);
 
     // --- Offline queue: auto-replay and badge ---
-    if (window.SiskelOfflineQueue) {
+    window.addEventListener('DOMContentLoaded', function () {
+      if (!window.SiskelOfflineQueue) return;
       const offlineQueueBadge = document.getElementById('offline-queue-badge');
       SiskelOfflineQueue.setOnQueueChange(function (count) {
         if (offlineQueueBadge) {
@@ -6793,9 +6904,21 @@
       });
       SiskelOfflineQueue.initAutoReplay(async function (text) {
         promptInput.value = text;
-        sendBtn.click();
+        const conversation = messages;
+        const count = messages.length;
+        const shown = new Set(chatContainer.children);
+        if ((await sendBtn.onclick()) === false) {
+          await new Promise((resolve) => scheduleDom(resolve));
+          if (messages === conversation) {
+            messages.length = count;
+            for (const el of [...chatContainer.children]) if (!shown.has(el)) el.remove();
+            syncChatChrome();
+          }
+          throw new Error('Queued message was not sent');
+        }
       });
-    }
+      updateOfflineUI();
+    });
 
     // --- Phase 20: Tap-outside-to-close for modals ---
     document.querySelectorAll('[data-modal-overlay]').forEach((overlay) => {

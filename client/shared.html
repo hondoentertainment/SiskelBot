@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0f172a">
   <title>Shared Conversation - SiskelBot</title>
-  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="/third-party/purify-3.5.2.min.js"></script>
+  <script src="/third-party/marked-18.4.4.umd.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html { color-scheme: dark; }
@@ -150,8 +151,8 @@
           var content = String(msg.content || "");
 
           var rendered = content;
-          if (typeof marked !== "undefined" && marked.parse) {
-            try { rendered = marked.parse(content); } catch(e) { rendered = escapeHtml(content); }
+          if (typeof marked !== "undefined" && marked.parse && typeof DOMPurify !== "undefined") {
+            try { rendered = DOMPurify.sanitize(marked.parse(content)); } catch(e) { rendered = escapeHtml(content); }
           } else {
             rendered = escapeHtml(content);
           }

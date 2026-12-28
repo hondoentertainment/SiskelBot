@@ -8,7 +8,7 @@ function buildApp() {
   const app = express();
   app.use(express.json());
   mountMcpRoutes(app, {
-    apiKeyAuth: (_req, _res, next) => next(),
+    chatAuth: (_req, _res, next) => next(),
     requireScope: () => (_req, _res, next) => next(),
     logRequest: (_req, _res, next) => next(),
     apiError: (res, status, code, message, hint) => res.status(status).json({ error: message, code, hint }),
@@ -16,7 +16,6 @@ function buildApp() {
     buildProxyConfig: () => ({ baseUrl: "http://127.0.0.1", path: "/v1/chat/completions", headers: {} }),
     BACKEND: "ollama",
     MODEL_PRESETS: { ollama: ["llama3.2"] },
-    rateLimit: () => (_req, _res, next) => next(),
   });
   return app;
 }

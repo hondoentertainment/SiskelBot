@@ -3,7 +3,7 @@ import globals from "globals";
 
 export default [
   {
-    ignores: ["node_modules/**", "release/**", "data/**", "coverage/**", ".claude/**", "mobile/**", ".vercel/**"],
+    ignores: ["node_modules/**", "release/**", "data/**", "coverage/**", ".claude/**", "mobile/**", ".vercel/**", "client/third-party/**"],
   },
   js.configs.recommended,
   {

@@ -61,7 +61,7 @@ export function mountV2ConversationRoutes(app, deps) {
     try {
       const workspace = sanitizeWorkspace(req.query?.workspace);
       const { cursor, limit } = parsePagination(req.query);
-      const data = await storage.listItems("conversations", workspace);
+      const data = await storage.listItems("conversations", workspace, req.userId);
       const result = paginate(data, cursor, limit);
       res.json(result);
     } catch (err) {
@@ -107,7 +107,7 @@ export function mountV2ConversationRoutes(app, deps) {
         meta: meta && typeof meta === "object" ? meta : {},
         createdAt: new Date().toISOString(),
       };
-      const merged = await storage.mergeItems("conversations", workspace, [item]);
+      const merged = await storage.mergeItems("conversations", workspace, [item], req.userId);
       const out = merged.find((x) => x.id === convId) || item;
       await logActivity(workspace, "conversation_created", req.userId || "anonymous", { title: item.title, id: out.id });
       res.status(201).json(out);
@@ -121,7 +121,7 @@ export function mountV2ConversationRoutes(app, deps) {
   apiV2Route(app, "get", `${prefix}/:id`, ...mw, requireScope("read"), async (req, res) => {
     try {
       const workspace = sanitizeWorkspace(req.query?.workspace);
-      const item = await storage.getItem("conversations", req.params.id, workspace);
+      const item = await storage.getItem("conversations", req.params.id, workspace, req.userId);
       if (!item) return apiV2Error(res, 404, "NOT_FOUND", "Conversation not found");
       res.json(item);
     } catch (err) {
@@ -140,7 +140,7 @@ export function mountV2ConversationRoutes(app, deps) {
         if (Array.isArray(messages)) existing.messages = messages;
         if (meta && typeof meta === "object") existing.meta = meta;
         return existing;
-      });
+      }, req.userId);
       if (!updated) return apiV2Error(res, 404, "NOT_FOUND", "Conversation not found");
       res.json(updated);
     } catch (err) {
@@ -153,7 +153,7 @@ export function mountV2ConversationRoutes(app, deps) {
   apiV2Route(app, "delete", `${prefix}/:id`, ...mw, requireScope("write"), async (req, res) => {
     try {
       const workspace = sanitizeWorkspace(req.query?.workspace);
-      const deleted = await storage.deleteItem("conversations", req.params.id, workspace);
+      const deleted = await storage.deleteItem("conversations", req.params.id, workspace, req.userId);
       if (!deleted) return apiV2Error(res, 404, "NOT_FOUND", "Conversation not found");
       res.status(204).send();
     } catch (err) {

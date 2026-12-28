@@ -12,6 +12,7 @@ import {
   diffVersions,
 } from "../lib/document-versioning.js";
 import { checkStorageQuota } from "../lib/tenant-quotas.js";
+import { createKnowledgeAuth, resolveKnowledgeDir } from "../lib/knowledge-tenant.js";
 
 export default function mountKnowledgeRoutes(app, deps) {
   const {
@@ -44,6 +45,8 @@ export default function mountKnowledgeRoutes(app, deps) {
     // teams
     logActivity,
   } = deps;
+
+  const knowledgeAuth = createKnowledgeAuth({ chatAuth, apiError });
 
   const KNOWLEDGE_MAX_DOC_BYTES = Number(process.env.KNOWLEDGE_MAX_DOC_BYTES) || 1024 * 1024;
 
@@ -87,7 +90,7 @@ export default function mountKnowledgeRoutes(app, deps) {
 
   apiRoute("post", "/knowledge/index",
     knowledgeIndexRateLimiter,
-    requireScope("write"),
+    knowledgeAuth, requireScope("write"),
     logRequest,
     async (req, res) => {
       try {
@@ -116,7 +119,7 @@ export default function mountKnowledgeRoutes(app, deps) {
         if (computeEmbedding && embeddingsAvailable()) {
           embedding = await embed(text.trim());
         }
-        const result = await indexDocument({ text, workspace, title, embedding, replaceByTitle, versioned: body.versioned === true });
+        const result = await indexDocument({ dataDir: await resolveKnowledgeDir(req.userId, workspace), text, workspace, title, embedding, replaceByTitle, versioned: body.versioned === true });
         if (result.error) {
           return res.status(400).json({ error: result.error, code: result.code, hint: result.hint });
         }
@@ -128,7 +131,7 @@ export default function mountKnowledgeRoutes(app, deps) {
     }
   );
 
-  apiRoute("get", "/knowledge/search", requireScope("read"), logRequest, async (req, res) => {
+  apiRoute("get", "/knowledge/search", knowledgeAuth, requireScope("read"), logRequest, async (req, res) => {
     try {
       const q = (req.query?.q ?? "").toString();
       const workspace = sanitizeWorkspace(req.query?.workspace);
@@ -138,7 +141,7 @@ export default function mountKnowledgeRoutes(app, deps) {
       // Phase 27: Support mode=hybrid|keyword|semantic via hybridSearch
       if (mode === "hybrid" || mode === "keyword" || mode === "semantic") {
         const limit = Math.min(Math.max(parseInt(req.query?.limit, 10) || 10, 1), 50);
-        const result = await hybridSearch(q, workspace, { mode, limit });
+        const result = await hybridSearch(q, workspace, { mode, limit, dataDir: await resolveKnowledgeDir(req.userId, workspace) });
         if (result.error) {
           const status = result.code === "EMBEDDINGS_UNAVAILABLE" ? 503 : 400;
           return res.status(status).json({ error: result.error, code: result.code });
@@ -148,8 +151,14 @@ export default function mountKnowledgeRoutes(app, deps) {
 
       // Legacy: semantic=1 flag
       const result = semantic
-        ? await knowledgeSemanticSearch({ query: q, workspace })
-        : await knowledgeSearch({ query: q, workspace });
+        ? await knowledgeSemanticSearch({ dataDir: await resolveKnowledgeDir(req.userId, workspace), query: q, workspace })
+        : await knowledgeSearch({
+            dataDir: await resolveKnowledgeDir(req.userId, workspace),
+            query: q,
+            workspace,
+            snippetLength: req.query?.snippetLength,
+            perDoc: req.query?.perDoc,
+          });
       if (result.error) {
         const status = result.code === "EMBEDDINGS_UNAVAILABLE" ? 503 : 400;
         return res.status(status).json({ error: result.error, code: result.code, hint: result.hint });
@@ -161,9 +170,9 @@ export default function mountKnowledgeRoutes(app, deps) {
     }
   });
 
-  apiRoute("get", "/knowledge/status", requireScope("read"), logRequest, async (req, res) => {
+  apiRoute("get", "/knowledge/status", knowledgeAuth, requireScope("read"), logRequest, async (req, res) => {
     const workspace = String(req.query.workspace || "default").trim();
-    const result = await knowledgeList({ workspace });
+    const result = await knowledgeList({ dataDir: await resolveKnowledgeDir(req.userId, workspace), workspace });
     if (result.error) {
       return apiError(res, 400, result.code || "INVALID_INPUT", result.error, result.hint || "");
     }
@@ -173,10 +182,10 @@ export default function mountKnowledgeRoutes(app, deps) {
     });
   });
 
-  apiRoute("get", "/knowledge/list", requireScope("read"), logRequest, async (req, res) => {
+  apiRoute("get", "/knowledge/list", knowledgeAuth, requireScope("read"), logRequest, async (req, res) => {
     try {
       const workspace = sanitizeWorkspace(req.query?.workspace);
-      const result = await knowledgeList({ workspace });
+      const result = await knowledgeList({ dataDir: await resolveKnowledgeDir(req.userId, workspace), workspace });
       if (result.error) {
         return res.status(400).json({ error: result.error, code: result.code, hint: result.hint });
       }
@@ -187,10 +196,10 @@ export default function mountKnowledgeRoutes(app, deps) {
     }
   });
 
-  apiRoute("post", "/knowledge/compact", knowledgeIndexRateLimiter, requireScope("write"), logRequest, async (req, res) => {
+  apiRoute("post", "/knowledge/compact", knowledgeIndexRateLimiter, knowledgeAuth, requireScope("write"), logRequest, async (req, res) => {
     try {
       const workspace = sanitizeWorkspace(req.body?.workspace || req.query?.workspace);
-      const result = await compactDuplicateTitles({ workspace });
+      const result = await compactDuplicateTitles({ dataDir: await resolveKnowledgeDir(req.userId, workspace), workspace });
       if (result.error) {
         return apiError(res, 400, result.code || "INVALID_INPUT", result.error, result.hint || "");
       }
@@ -201,11 +210,11 @@ export default function mountKnowledgeRoutes(app, deps) {
     }
   });
 
-  apiRoute("delete", "/knowledge", knowledgeIndexRateLimiter, requireScope("write"), logRequest, async (req, res) => {
+  apiRoute("delete", "/knowledge", knowledgeIndexRateLimiter, knowledgeAuth, requireScope("write"), logRequest, async (req, res) => {
     try {
       const workspace = sanitizeWorkspace(req.query?.workspace || req.body?.workspace);
       const title = typeof req.query?.title === "string" ? req.query.title : req.body?.title;
-      const result = await removeDocumentsByTitle({ workspace, title });
+      const result = await removeDocumentsByTitle({ dataDir: await resolveKnowledgeDir(req.userId, workspace), workspace, title });
       if (result.error) {
         return apiError(res, 400, result.code || "INVALID_INPUT", result.error, result.hint || "");
       }
@@ -216,13 +225,13 @@ export default function mountKnowledgeRoutes(app, deps) {
     }
   });
 
-  apiRoute("post", "/knowledge/reindex", embeddingsRateLimiter, requireScope("embed"), logRequest, async (req, res) => {
+  apiRoute("post", "/knowledge/reindex", embeddingsRateLimiter, knowledgeAuth, requireScope("embed"), logRequest, async (req, res) => {
     try {
       if (!embeddingsAvailable()) {
         return apiError(res, 503, "EMBEDDINGS_UNAVAILABLE", "OPENAI_API_KEY required for reindex", "Set OPENAI_API_KEY or skip semantic refresh.");
       }
       const workspace = sanitizeWorkspace(req.body?.workspace);
-      const result = await reindexKnowledgeEmbeddingsInWorkspace(workspace);
+      const result = await reindexKnowledgeEmbeddingsInWorkspace(workspace, await resolveKnowledgeDir(req.userId, workspace));
       if (result.error) {
         return res.status(400).json({ error: result.error, code: result.code });
       }
@@ -234,10 +243,10 @@ export default function mountKnowledgeRoutes(app, deps) {
   });
 
   // GET /api/v1/knowledge/chunking-config — get workspace chunking config
-  apiRoute("get", "/knowledge/chunking-config", storageRateLimiter, requireScope("read"), logRequest, async (req, res) => {
+  apiRoute("get", "/knowledge/chunking-config", storageRateLimiter, knowledgeAuth, requireScope("read"), logRequest, async (req, res) => {
     try {
       const workspace = sanitizeWorkspace(req.query?.workspace);
-      const config = await getWorkspaceChunkingConfig(workspace);
+      const config = await getWorkspaceChunkingConfig(workspace, await resolveKnowledgeDir(req.userId, workspace));
       res.json({ workspace, config });
     } catch (err) {
       console.error("Chunking config get error:", err.message);
@@ -246,7 +255,7 @@ export default function mountKnowledgeRoutes(app, deps) {
   });
 
   // PUT /api/v1/knowledge/chunking-config — update workspace chunking config
-  apiRoute("put", "/knowledge/chunking-config", storageRateLimiter, requireScope("write"), logRequest, async (req, res) => {
+  apiRoute("put", "/knowledge/chunking-config", storageRateLimiter, knowledgeAuth, requireScope("write"), logRequest, async (req, res) => {
     try {
       const workspace = sanitizeWorkspace(req.body?.workspace);
       const { chunkSize, chunkOverlap, maxChunks, strategy, metadataExtraction, preserveStructure } = req.body || {};
@@ -263,7 +272,7 @@ export default function mountKnowledgeRoutes(app, deps) {
       if (metadataExtraction !== undefined) updates.metadataExtraction = metadataExtraction;
       if (preserveStructure !== undefined) updates.preserveStructure = preserveStructure;
 
-      const config = await setWorkspaceChunkingConfig(workspace, updates);
+      const config = await setWorkspaceChunkingConfig(workspace, updates, await resolveKnowledgeDir(req.userId, workspace));
       res.json({ workspace, config });
     } catch (err) {
       if (err.code === "INVALID_INPUT") {
@@ -274,7 +283,7 @@ export default function mountKnowledgeRoutes(app, deps) {
     }
   });
 
-  apiRoute("post", "/knowledge/fetch", knowledgeIndexRateLimiter, requireScope("write"), logRequest, async (req, res) => {
+  apiRoute("post", "/knowledge/fetch", knowledgeIndexRateLimiter, knowledgeAuth, requireScope("write"), logRequest, async (req, res) => {
     try {
       const url = typeof req.body?.url === "string" ? req.body.url.trim() : "";
       const workspace = sanitizeWorkspace(req.body?.workspace);
@@ -304,7 +313,7 @@ export default function mountKnowledgeRoutes(app, deps) {
       }
 
       const docTitle = title || fetched.finalUrl;
-      const result = await indexDocument({ text: fetched.text, workspace, title: docTitle, embedding });
+      const result = await indexDocument({ dataDir: await resolveKnowledgeDir(req.userId, workspace), text: fetched.text, workspace, title: docTitle, embedding });
       if (result.error) {
         return res.status(400).json({ error: result.error, code: result.code, hint: result.hint });
       }
@@ -316,7 +325,7 @@ export default function mountKnowledgeRoutes(app, deps) {
   });
 
   // Context CRUD
-  apiRoute("get", "/context", storageRateLimiter, userAuth, requireScope("read"), logRequest, async (req, res) => {
+  apiRoute("get", "/context", storageRateLimiter, knowledgeAuth, requireScope("read"), logRequest, async (req, res) => {
     try {
       const workspace = sanitizeWorkspace(req.query?.workspace);
       const data = await storage.listItems("context", workspace, req.userId);
@@ -329,7 +338,7 @@ export default function mountKnowledgeRoutes(app, deps) {
 
   const validateCreateContext = validate({ body: { title: "string", content: "string" } });
 
-  apiRoute("post", "/context", storageRateLimiter, userAuth, requireScope("write"), logRequest, validateCreateContext, async (req, res) => {
+  apiRoute("post", "/context", storageRateLimiter, knowledgeAuth, requireScope("write"), logRequest, validateCreateContext, async (req, res) => {
     try {
       const workspace = sanitizeWorkspace(req.body?.workspace);
       let { title, content } = req.body || {};
@@ -368,7 +377,7 @@ export default function mountKnowledgeRoutes(app, deps) {
     }
   });
 
-  apiRoute("get", "/context/:id", storageRateLimiter, userAuth, requireScope("read"), logRequest, async (req, res) => {
+  apiRoute("get", "/context/:id", storageRateLimiter, knowledgeAuth, requireScope("read"), logRequest, async (req, res) => {
     try {
       const workspace = sanitizeWorkspace(req.query?.workspace);
       const item = await storage.getItem("context", req.params.id, workspace, req.userId);
@@ -380,7 +389,7 @@ export default function mountKnowledgeRoutes(app, deps) {
     }
   });
 
-  apiRoute("put", "/context/:id", storageRateLimiter, userAuth, requireScope("write"), logRequest, async (req, res) => {
+  apiRoute("put", "/context/:id", storageRateLimiter, knowledgeAuth, requireScope("write"), logRequest, async (req, res) => {
     try {
       const workspace = sanitizeWorkspace(req.body?.workspace);
       const { title, content } = req.body || {};
@@ -397,7 +406,7 @@ export default function mountKnowledgeRoutes(app, deps) {
     }
   });
 
-  apiRoute("delete", "/context/:id", storageRateLimiter, userAuth, requireScope("write"), logRequest, async (req, res) => {
+  apiRoute("delete", "/context/:id", storageRateLimiter, knowledgeAuth, requireScope("write"), logRequest, async (req, res) => {
     try {
       const workspace = sanitizeWorkspace(req.query?.workspace);
       const deleted = await storage.deleteItem("context", req.params.id, workspace, req.userId);
@@ -409,7 +418,7 @@ export default function mountKnowledgeRoutes(app, deps) {
     }
   });
 
-  apiRoute("post", "/context/sync", storageRateLimiter, userAuth, requireScope("write"), logRequest, async (req, res) => {
+  apiRoute("post", "/context/sync", storageRateLimiter, knowledgeAuth, requireScope("write"), logRequest, async (req, res) => {
     try {
       const workspace = sanitizeWorkspace(req.body?.workspace);
       const items = Array.isArray(req.body?.items) ? req.body.items : [];
@@ -425,10 +434,10 @@ export default function mountKnowledgeRoutes(app, deps) {
   // --- Knowledge Graph endpoints ---
 
   // GET /api/v1/knowledge/graph/entities?type=&q= — search entities
-  apiRoute("get", "/knowledge/graph/entities", storageRateLimiter, requireScope("read"), logRequest, async (req, res) => {
+  apiRoute("get", "/knowledge/graph/entities", storageRateLimiter, knowledgeAuth, requireScope("read"), logRequest, async (req, res) => {
     try {
       const workspace = sanitizeWorkspace(req.query?.workspace);
-      const graph = await getWorkspaceKnowledgeGraph(workspace);
+      const graph = await getWorkspaceKnowledgeGraph(workspace, await resolveKnowledgeDir(req.userId, workspace));
       const query = {};
       if (req.query?.q) query.name = String(req.query.q);
       if (req.query?.type) query.type = String(req.query.type);
@@ -441,10 +450,10 @@ export default function mountKnowledgeRoutes(app, deps) {
   });
 
   // GET /api/v1/knowledge/graph/entities/:id — get entity with relations
-  apiRoute("get", "/knowledge/graph/entities/:id", storageRateLimiter, requireScope("read"), logRequest, async (req, res) => {
+  apiRoute("get", "/knowledge/graph/entities/:id", storageRateLimiter, knowledgeAuth, requireScope("read"), logRequest, async (req, res) => {
     try {
       const workspace = sanitizeWorkspace(req.query?.workspace);
-      const graph = await getWorkspaceKnowledgeGraph(workspace);
+      const graph = await getWorkspaceKnowledgeGraph(workspace, await resolveKnowledgeDir(req.userId, workspace));
       const entity = graph.getEntity(req.params.id);
       if (!entity) return res.status(404).json({ error: "Entity not found", code: "NOT_FOUND" });
       const relations = graph.getRelations(req.params.id);
@@ -456,11 +465,11 @@ export default function mountKnowledgeRoutes(app, deps) {
   });
 
   // GET /api/v1/knowledge/graph/entities/:id/neighbors?depth=2 — get neighbors
-  apiRoute("get", "/knowledge/graph/entities/:id/neighbors", storageRateLimiter, requireScope("read"), logRequest, async (req, res) => {
+  apiRoute("get", "/knowledge/graph/entities/:id/neighbors", storageRateLimiter, knowledgeAuth, requireScope("read"), logRequest, async (req, res) => {
     try {
       const workspace = sanitizeWorkspace(req.query?.workspace);
       const depth = Math.max(1, Math.min(Number(req.query?.depth) || 1, 5));
-      const graph = await getWorkspaceKnowledgeGraph(workspace);
+      const graph = await getWorkspaceKnowledgeGraph(workspace, await resolveKnowledgeDir(req.userId, workspace));
       const entity = graph.getEntity(req.params.id);
       if (!entity) return res.status(404).json({ error: "Entity not found", code: "NOT_FOUND" });
       const result = graph.getNeighbors(req.params.id, depth);
@@ -472,10 +481,10 @@ export default function mountKnowledgeRoutes(app, deps) {
   });
 
   // GET /api/v1/knowledge/graph/stats — graph statistics
-  apiRoute("get", "/knowledge/graph/stats", storageRateLimiter, requireScope("read"), logRequest, async (req, res) => {
+  apiRoute("get", "/knowledge/graph/stats", storageRateLimiter, knowledgeAuth, requireScope("read"), logRequest, async (req, res) => {
     try {
       const workspace = sanitizeWorkspace(req.query?.workspace);
-      const graph = await getWorkspaceKnowledgeGraph(workspace);
+      const graph = await getWorkspaceKnowledgeGraph(workspace, await resolveKnowledgeDir(req.userId, workspace));
       const stats = graph.getStats();
       res.json(stats);
     } catch (err) {
@@ -485,7 +494,7 @@ export default function mountKnowledgeRoutes(app, deps) {
   });
 
   // GET /api/v1/knowledge/graph/path?from=&to= — find path between entities
-  apiRoute("get", "/knowledge/graph/path", storageRateLimiter, requireScope("read"), logRequest, async (req, res) => {
+  apiRoute("get", "/knowledge/graph/path", storageRateLimiter, knowledgeAuth, requireScope("read"), logRequest, async (req, res) => {
     try {
       const workspace = sanitizeWorkspace(req.query?.workspace);
       const fromId = req.query?.from;
@@ -493,7 +502,7 @@ export default function mountKnowledgeRoutes(app, deps) {
       if (!fromId || !toId) {
         return apiError(res, 400, "INVALID_INPUT", "from and to query params are required", "Use ?from=entityId&to=entityId.");
       }
-      const graph = await getWorkspaceKnowledgeGraph(workspace);
+      const graph = await getWorkspaceKnowledgeGraph(workspace, await resolveKnowledgeDir(req.userId, workspace));
       const result = graph.findPath(String(fromId), String(toId));
       if (!result.found) {
         return res.json({ found: false, path: [], relations: [] });
@@ -510,12 +519,12 @@ export default function mountKnowledgeRoutes(app, deps) {
   // --- Phase 27: Document versioning endpoints ---
 
   // GET /api/v1/documents/:id/versions — version history
-  apiRoute("get", "/documents/:id/versions", storageRateLimiter, requireScope("read"), logRequest, async (req, res) => {
+  apiRoute("get", "/documents/:id/versions", storageRateLimiter, knowledgeAuth, requireScope("read"), logRequest, async (req, res) => {
     try {
       const workspace = sanitizeWorkspace(req.query?.workspace);
       const docId = req.params.id;
       const limit = Math.min(Math.max(parseInt(req.query?.limit, 10) || 50, 1), 100);
-      const history = await getDocumentHistory(docId, limit, { workspace });
+      const history = await getDocumentHistory(docId, limit, { workspace, dataDir: await resolveKnowledgeDir(req.userId, workspace) });
       if (history.error) {
         return apiError(res, 400, history.code || "INVALID_INPUT", history.error);
       }
@@ -527,10 +536,10 @@ export default function mountKnowledgeRoutes(app, deps) {
   });
 
   // GET /api/v1/documents/:id/versions/:versionId — specific version
-  apiRoute("get", "/documents/:id/versions/:versionId", storageRateLimiter, requireScope("read"), logRequest, async (req, res) => {
+  apiRoute("get", "/documents/:id/versions/:versionId", storageRateLimiter, knowledgeAuth, requireScope("read"), logRequest, async (req, res) => {
     try {
       const workspace = sanitizeWorkspace(req.query?.workspace);
-      const result = await getDocumentVersion(req.params.id, req.params.versionId, { workspace });
+      const result = await getDocumentVersion(req.params.id, req.params.versionId, { workspace, dataDir: await resolveKnowledgeDir(req.userId, workspace) });
       if (result.error) {
         const status = result.code === "NOT_FOUND" ? 404 : 400;
         return apiError(res, status, result.code, result.error);
@@ -543,14 +552,14 @@ export default function mountKnowledgeRoutes(app, deps) {
   });
 
   // POST /api/v1/documents/:id/rollback — rollback to version
-  apiRoute("post", "/documents/:id/rollback", storageRateLimiter, requireScope("write"), logRequest, async (req, res) => {
+  apiRoute("post", "/documents/:id/rollback", storageRateLimiter, knowledgeAuth, requireScope("write"), logRequest, async (req, res) => {
     try {
       const workspace = sanitizeWorkspace(req.body?.workspace);
       const versionId = req.body?.versionId;
       if (!versionId) {
         return apiError(res, 400, "INVALID_INPUT", "versionId is required in request body");
       }
-      const result = await rollbackDocument(req.params.id, versionId, { workspace });
+      const result = await rollbackDocument(req.params.id, versionId, { workspace, dataDir: await resolveKnowledgeDir(req.userId, workspace) });
       if (result.error) {
         const status = result.code === "NOT_FOUND" ? 404 : 400;
         return apiError(res, status, result.code, result.error);
@@ -563,7 +572,7 @@ export default function mountKnowledgeRoutes(app, deps) {
   });
 
   // GET /api/v1/documents/:id/diff?v1=...&v2=... — diff between versions
-  apiRoute("get", "/documents/:id/diff", storageRateLimiter, requireScope("read"), logRequest, async (req, res) => {
+  apiRoute("get", "/documents/:id/diff", storageRateLimiter, knowledgeAuth, requireScope("read"), logRequest, async (req, res) => {
     try {
       const workspace = sanitizeWorkspace(req.query?.workspace);
       const v1 = req.query?.v1;
@@ -571,7 +580,7 @@ export default function mountKnowledgeRoutes(app, deps) {
       if (!v1 || !v2) {
         return apiError(res, 400, "INVALID_INPUT", "v1 and v2 query params are required", "Use ?v1=versionId&v2=versionId.");
       }
-      const result = await diffVersions(req.params.id, v1, v2, { workspace });
+      const result = await diffVersions(req.params.id, v1, v2, { workspace, dataDir: await resolveKnowledgeDir(req.userId, workspace) });
       if (result.error) {
         const status = result.code === "NOT_FOUND" ? 404 : 400;
         return apiError(res, status, result.code, result.error);

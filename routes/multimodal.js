@@ -2,6 +2,7 @@
 // Extracted from server.js
 
 import multer from "multer";
+import { parseDocument } from "../lib/knowledge-parsers.js";
 
 export default function mountMultimodalRoutes(app, deps) {
   const {
@@ -12,9 +13,13 @@ export default function mountMultimodalRoutes(app, deps) {
   } = deps;
 
   const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
-  const DOC_MAX_BYTES = 2 * 1024 * 1024;
+  const DOC_MAX_BYTES = 4 * 1024 * 1024;
   const ALLOWED_IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
-  const ALLOWED_DOC_TYPES = ["application/pdf", "text/plain", "text/markdown", "text/csv"];
+  const DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  const ALLOWED_DOC_TYPES = ["application/pdf", "text/plain", "text/markdown", "text/csv", "text/html", DOCX_TYPE, XLSX_TYPE];
+  const DOC_TYPE_BY_EXTENSION = { pdf: "application/pdf", docx: DOCX_TYPE, xlsx: XLSX_TYPE, html: "text/html", htm: "text/html" };
+  const documentType = (file) => DOC_TYPE_BY_EXTENSION[(file.originalname || "").split(".").pop().toLowerCase()] || file.mimetype || "";
 
   const imageUpload = multer({
     storage: multer.memoryStorage(),
@@ -29,7 +34,7 @@ export default function mountMultimodalRoutes(app, deps) {
     storage: multer.memoryStorage(),
     limits: { fileSize: DOC_MAX_BYTES },
     fileFilter: (req, file, cb) => {
-      if (ALLOWED_DOC_TYPES.includes(file.mimetype)) cb(null, true);
+      if (ALLOWED_DOC_TYPES.includes(documentType(file))) cb(null, true);
       else cb(new Error(`Invalid document type. Allowed: PDF, plain text`), false);
     },
   });
@@ -134,19 +139,34 @@ export default function mountMultimodalRoutes(app, deps) {
       try {
         if (!req.file?.buffer)
           return apiError(res, 400, "INVALID_BODY", "file required (multipart/form-data)", "Upload a PDF or plain text file with field name 'file'.");
-        const mime = req.file.mimetype || "";
+        const mime = documentType(req.file);
         const buffer = req.file.buffer;
         if (mime === "application/pdf") {
           try {
             const { PDFParse } = await import("pdf-parse");
             const parser = new PDFParse({ data: buffer });
-            const result = await parser.getText();
+            const result = await parser.getText({ pageJoiner: "" });
             await parser.destroy?.();
             const text = (result?.text ?? result?.pages?.map((p) => p?.text).filter(Boolean).join("\n\n") ?? "").trim();
+            if (!text) {
+              return apiError(res, 422, "EMPTY_DOCUMENT", "No text found in this PDF", "It may be a scan. Try a PDF with selectable text.");
+            }
             return res.json({ text: sanitizeText(text), type: "pdf" });
           } catch (e) {
-            return apiError(res, 500, "EXTRACT_FAILED", "PDF extraction failed", (e?.message || "See docs/RUNBOOK.md.").slice(0, 300));
+            return apiError(res, 422, "EXTRACT_FAILED", "Could not read this PDF", (e?.message || "The file may be damaged.").slice(0, 300));
           }
+        }
+        if (mime === DOCX_TYPE || mime === XLSX_TYPE || mime === "text/html") {
+          let parsed;
+          try {
+            parsed = await parseDocument(buffer, mime, req.file.originalname);
+          } catch (e) {
+            return apiError(res, 422, "EXTRACT_FAILED", "Could not read this file", (e?.message || "The file may be damaged.").slice(0, 300));
+          }
+          if (!parsed.text?.trim()) {
+            return apiError(res, 422, "EMPTY_DOCUMENT", "No text found in this file", "Check that the file has text in it.");
+          }
+          return res.json({ text: sanitizeText(parsed.text), type: mime === "text/html" ? "html" : mime === DOCX_TYPE ? "docx" : "xlsx" });
         }
         const text = buffer.toString("utf8");
         return res.json({ text: sanitizeText(text), type: "text" });

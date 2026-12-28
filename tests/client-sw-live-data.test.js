@@ -11,7 +11,7 @@ test("service worker does not cache API or chat completion GETs", () => {
   assert.match(sw, /path\.startsWith\("\/api\/"\)/);
   assert.match(sw, /path\.startsWith\("\/v1\/"\)/);
   assert.match(sw, /isLiveDataRequest/);
-  assert.match(sw, /siskelbot-v3/);
+  assert.match(sw, /siskelbot-v4/);
 });
 
 test("service worker uses network-first for navigations", () => {

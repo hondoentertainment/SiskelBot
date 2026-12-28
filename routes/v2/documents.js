@@ -90,7 +90,7 @@ export function mountV2DocumentRoutes(app, deps) {
         contentType,
         createdAt: new Date().toISOString(),
       };
-      const merged = await storage.mergeItems("context", workspace, [doc]);
+      const merged = await storage.mergeItems("context", workspace, [doc], req.userId);
       const item = merged.find((x) => x.id === id) || doc;
       await logActivity(workspace, "document_added", req.userId || "anonymous", { title: doc.title, id: doc.id });
       res.status(201).json(item);
@@ -139,7 +139,7 @@ export function mountV2DocumentRoutes(app, deps) {
   apiV2Route(app, "get", `${prefix}/:id`, ...mw, requireScope("read"), async (req, res) => {
     try {
       const workspace = sanitizeWorkspace(req.query?.workspace);
-      const item = await storage.getItem("context", req.params.id, workspace);
+      const item = await storage.getItem("context", req.params.id, workspace, req.userId);
       if (!item) return apiV2Error(res, 404, "NOT_FOUND", "Document not found");
       res.json(item);
     } catch (err) {
@@ -160,7 +160,7 @@ export function mountV2DocumentRoutes(app, deps) {
           existing.contentType = detectContentType(existing.content);
         }
         return existing;
-      });
+      }, req.userId);
       if (!updated) return apiV2Error(res, 404, "NOT_FOUND", "Document not found");
       res.json(updated);
     } catch (err) {
@@ -173,7 +173,7 @@ export function mountV2DocumentRoutes(app, deps) {
   apiV2Route(app, "delete", `${prefix}/:id`, ...mw, requireScope("write"), async (req, res) => {
     try {
       const workspace = sanitizeWorkspace(req.query?.workspace);
-      const deleted = await storage.deleteItem("context", req.params.id, workspace);
+      const deleted = await storage.deleteItem("context", req.params.id, workspace, req.userId);
       if (!deleted) return apiV2Error(res, 404, "NOT_FOUND", "Document not found");
       res.status(204).send();
     } catch (err) {
