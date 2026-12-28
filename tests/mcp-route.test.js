@@ -16,7 +16,6 @@ function buildApp() {
     buildProxyConfig: () => ({ baseUrl: "http://127.0.0.1", path: "/v1/chat/completions", headers: {} }),
     BACKEND: "ollama",
     MODEL_PRESETS: { ollama: ["llama3.2"] },
-    rateLimit: () => (_req, _res, next) => next(),
   });
   return app;
 }

@@ -4,6 +4,7 @@
  * GET /mcp — 405; Streamable HTTP clients should POST
  * GET /mcp/sse — SSE transport for streaming MCP
  */
+import rateLimit from "express-rate-limit";
 import { handleMcpRequest, getMcpCapabilities } from "../lib/mcp-server.js";
 import { validate } from "../lib/validate.js";
 import { createKnowledgeAuth } from "../lib/knowledge-tenant.js";
@@ -18,7 +19,6 @@ export function mountMcpRoutes(app, deps) {
     buildProxyConfig,
     BACKEND,
     MODEL_PRESETS,
-    rateLimit,
   } = deps;
 
   const mcpAuth = createKnowledgeAuth({ chatAuth, apiError });
