@@ -24,6 +24,7 @@ import {
   unsubscribeFromTopic,
 } from "../lib/push-service.js";
 import { getVapidPublicKey } from "../lib/vapid-keys.js";
+import { callerAuth } from "../lib/require-caller.js";
 
 export function mountPushNotificationRoutes(app, deps) {
   const {
@@ -35,7 +36,7 @@ export function mountPushNotificationRoutes(app, deps) {
   } = deps;
 
   const limiter = storageRateLimiter || ((req, res, next) => next());
-  const requireUser = userAuth || ((req, res, next) => { req.userId = req.userId || "anonymous"; next(); });
+  const requireUser = callerAuth({ userAuth });
 
   // GET /api/v1/push/vapid-key — public so clients can subscribe before login
   apiRoute("get", "/push/vapid-key", limiter, async (req, res) => {
@@ -48,7 +49,7 @@ export function mountPushNotificationRoutes(app, deps) {
   });
 
   // POST /api/v1/push/subscribe
-  apiRoute("post", "/push/subscribe", limiter, requireUser, async (req, res) => {
+  apiRoute("post", "/push/subscribe", limiter, ...requireUser, async (req, res) => {
     try {
       const userId = req.userId || "anonymous";
       const { platform, token, subscription, metadata } = req.body || {};
@@ -62,7 +63,7 @@ export function mountPushNotificationRoutes(app, deps) {
   });
 
   // DELETE /api/v1/push/subscribe/:id
-  apiRoute("delete", "/push/subscribe/:id", limiter, requireUser, async (req, res) => {
+  apiRoute("delete", "/push/subscribe/:id", limiter, ...requireUser, async (req, res) => {
     try {
       const userId = req.userId || "anonymous";
       const result = await unregisterSubscription(req.params.id, userId);
@@ -76,7 +77,7 @@ export function mountPushNotificationRoutes(app, deps) {
   });
 
   // GET /api/v1/push/subscriptions
-  apiRoute("get", "/push/subscriptions", limiter, requireUser, async (req, res) => {
+  apiRoute("get", "/push/subscriptions", limiter, ...requireUser, async (req, res) => {
     try {
       const userId = req.userId || "anonymous";
       const subs = await listUserSubscriptions(userId);
@@ -87,7 +88,7 @@ export function mountPushNotificationRoutes(app, deps) {
   });
 
   // POST /api/v1/push/send — send to self, or if admin to any user/bulk/topic
-  apiRoute("post", "/push/send", limiter, requireUser, async (req, res) => {
+  apiRoute("post", "/push/send", limiter, ...requireUser, async (req, res) => {
     try {
       const callerId = req.userId || "anonymous";
       const isAdmin = Boolean(req.isAdmin) || Boolean(req.authenticatedViaDeploymentKey);
@@ -121,7 +122,7 @@ export function mountPushNotificationRoutes(app, deps) {
   });
 
   // GET /api/v1/push/preferences
-  apiRoute("get", "/push/preferences", limiter, requireUser, async (req, res) => {
+  apiRoute("get", "/push/preferences", limiter, ...requireUser, async (req, res) => {
     try {
       const userId = req.userId || "anonymous";
       const prefs = await getNotificationPreferences(userId);
@@ -132,7 +133,7 @@ export function mountPushNotificationRoutes(app, deps) {
   });
 
   // PUT /api/v1/push/preferences
-  apiRoute("put", "/push/preferences", limiter, requireUser, async (req, res) => {
+  apiRoute("put", "/push/preferences", limiter, ...requireUser, async (req, res) => {
     try {
       const userId = req.userId || "anonymous";
       const prefs = await setNotificationPreferences(userId, req.body || {});
@@ -143,7 +144,7 @@ export function mountPushNotificationRoutes(app, deps) {
   });
 
   // POST /api/v1/push/topics/:topic/subscribe
-  apiRoute("post", "/push/topics/:topic/subscribe", limiter, requireUser, async (req, res) => {
+  apiRoute("post", "/push/topics/:topic/subscribe", limiter, ...requireUser, async (req, res) => {
     try {
       const userId = req.userId || "anonymous";
       const result = await subscribeToTopic(userId, req.params.topic);
@@ -154,7 +155,7 @@ export function mountPushNotificationRoutes(app, deps) {
   });
 
   // DELETE /api/v1/push/topics/:topic/subscribe
-  apiRoute("delete", "/push/topics/:topic/subscribe", limiter, requireUser, async (req, res) => {
+  apiRoute("delete", "/push/topics/:topic/subscribe", limiter, ...requireUser, async (req, res) => {
     try {
       const userId = req.userId || "anonymous";
       const result = await unsubscribeFromTopic(userId, req.params.topic);

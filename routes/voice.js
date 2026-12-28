@@ -8,6 +8,7 @@
 import multer from "multer";
 import { transcribeAudio, synthesizeSpeech, isVoiceConfigured, validateAudioInput, validateTtsInput } from "../lib/voice.js";
 import { getMultimodalCapabilities } from "../lib/multimodal-agent.js";
+import { callerAuth } from "../lib/require-caller.js";
 
 const AUDIO_MAX_BYTES = 25 * 1024 * 1024;
 const ALLOWED_AUDIO_TYPES = [
@@ -39,6 +40,7 @@ export function mountVoiceRoutes(app, deps) {
   const voiceRateLimiter = deps.rateLimit
     ? deps.rateLimit({ windowMs: 60_000, max: 30, standardHeaders: true, legacyHeaders: false })
     : (_req, _res, next) => next();
+  const auth = callerAuth(deps);
 
   // GET /api/v1/voice/capabilities
   apiRoute("get", "/voice/capabilities", async (_req, res) => {
@@ -61,6 +63,7 @@ export function mountVoiceRoutes(app, deps) {
   // POST /api/v1/voice/transcribe
   apiRoute("post", "/voice/transcribe",
     voiceRateLimiter,
+    ...auth,
     (req, res, next) => {
       audioUpload.single("audio")(req, res, (err) => {
         if (err) {
@@ -117,6 +120,7 @@ export function mountVoiceRoutes(app, deps) {
   // POST /api/v1/voice/synthesize
   apiRoute("post", "/voice/synthesize",
     voiceRateLimiter,
+    ...auth,
     logRequest,
     async (req, res) => {
       try {

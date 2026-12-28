@@ -23,6 +23,7 @@ import {
   getVoiceTrainingStatus,
   VOICE_PROVIDERS,
 } from "../lib/voice-cloning.js";
+import { callerAuth } from "../lib/require-caller.js";
 
 const SAMPLE_MAX_BYTES = 50 * 1024 * 1024;
 const ALLOWED_TYPES = [
@@ -38,12 +39,7 @@ const ALLOWED_TYPES = [
 ];
 
 function resolveUserId(req) {
-  return (
-    req.userId ||
-    req.query?.userId ||
-    req.body?.userId ||
-    "anonymous"
-  );
+  return req.userId || "anonymous";
 }
 
 export function mountVoiceCloningRoutes(app, deps) {
@@ -61,6 +57,7 @@ export function mountVoiceCloningRoutes(app, deps) {
   const limiter = deps.rateLimit
     ? deps.rateLimit({ windowMs: 60_000, max: 30, standardHeaders: true, legacyHeaders: false })
     : (_req, _res, next) => next();
+  const auth = callerAuth(deps);
 
   // GET /api/v1/voice/providers — list configured providers (helper)
   apiRoute("get", "/voice/providers", async (_req, res) => {
@@ -81,6 +78,7 @@ export function mountVoiceCloningRoutes(app, deps) {
     "post",
     "/voice/samples",
     limiter,
+    ...auth,
     (req, res, next) => {
       upload.single("audio")(req, res, (err) => {
         if (err) {
@@ -118,7 +116,7 @@ export function mountVoiceCloningRoutes(app, deps) {
   );
 
   // GET /api/v1/voice/samples — list samples for the current user (or ?userId=)
-  apiRoute("get", "/voice/samples", limiter, async (req, res) => {
+  apiRoute("get", "/voice/samples", limiter, ...auth, async (req, res) => {
     try {
       const userId = resolveUserId(req);
       const samples = await listUserSamples(userId);
@@ -129,7 +127,7 @@ export function mountVoiceCloningRoutes(app, deps) {
   });
 
   // DELETE /api/v1/voice/samples/:id — delete a sample
-  apiRoute("delete", "/voice/samples/:id", limiter, async (req, res) => {
+  apiRoute("delete", "/voice/samples/:id", limiter, ...auth, async (req, res) => {
     try {
       const userId = resolveUserId(req);
       const sampleId = String(req.params.id || "");
@@ -143,7 +141,7 @@ export function mountVoiceCloningRoutes(app, deps) {
   });
 
   // POST /api/v1/voice/clone — train a voice model from sample ids
-  apiRoute("post", "/voice/clone", limiter, logRequest, async (req, res) => {
+  apiRoute("post", "/voice/clone", limiter, ...auth, logRequest, async (req, res) => {
     try {
       const userId = resolveUserId(req);
       const { sampleIds, provider, voiceName, description } = req.body || {};
@@ -174,7 +172,7 @@ export function mountVoiceCloningRoutes(app, deps) {
   });
 
   // GET /api/v1/voice/voices — list cloned voices for the user
-  apiRoute("get", "/voice/voices", limiter, async (req, res) => {
+  apiRoute("get", "/voice/voices", limiter, ...auth, async (req, res) => {
     try {
       const userId = resolveUserId(req);
       const voices = await listUserVoices(userId);
@@ -185,7 +183,7 @@ export function mountVoiceCloningRoutes(app, deps) {
   });
 
   // GET /api/v1/voice/voices/:id/status — poll training status
-  apiRoute("get", "/voice/voices/:id/status", limiter, async (req, res) => {
+  apiRoute("get", "/voice/voices/:id/status", limiter, ...auth, async (req, res) => {
     try {
       const voiceId = String(req.params.id || "");
       if (!voiceId) return apiError(res, 400, "INVALID_INPUT", "voiceId is required");
@@ -198,7 +196,7 @@ export function mountVoiceCloningRoutes(app, deps) {
   });
 
   // DELETE /api/v1/voice/voices/:id — delete a cloned voice
-  apiRoute("delete", "/voice/voices/:id", limiter, async (req, res) => {
+  apiRoute("delete", "/voice/voices/:id", limiter, ...auth, async (req, res) => {
     try {
       const userId = resolveUserId(req);
       const voiceId = String(req.params.id || "");
@@ -213,7 +211,7 @@ export function mountVoiceCloningRoutes(app, deps) {
   });
 
   // POST /api/v1/voice/synthesize/:voiceId — generate speech in cloned voice
-  apiRoute("post", "/voice/synthesize/:voiceId", limiter, logRequest, async (req, res) => {
+  apiRoute("post", "/voice/synthesize/:voiceId", limiter, ...auth, logRequest, async (req, res) => {
     try {
       const voiceId = String(req.params.voiceId || "");
       const { text, format, stability, similarityBoost } = req.body || {};
