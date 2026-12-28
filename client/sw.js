@@ -1,4 +1,4 @@
-const CACHE_NAME = "siskelbot-v4";
+const CACHE_NAME = "siskelbot-v5";
 const CONVOS_CACHE_NAME = "siskelbot-convos-v1";
 const CONVOS_PATH = "/__siskelbot-offline-convos__";
 const APP_ASSETS = [
@@ -10,6 +10,7 @@ const APP_ASSETS = [
   "/icon-maskable.svg",
   "/third-party/purify-3.5.2.min.js",
   "/third-party/marked-18.4.4.umd.js",
+  "/js/api-key-fetch.js",
   "/js/offline-queue.js",
   "/js/agent-traces.js",
   "/js/stream-metrics.js",

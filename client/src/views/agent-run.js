@@ -26,6 +26,7 @@
  *   mount(document.getElementById("root"), { sessionId: "abc-123" });
  */
 
+import { openEventStream } from "../event-stream.js";
 import { renderTrajectoryTree } from "./inspector-content.js";
 import { buildTree, renderTreeHtml, updateNodeInTree } from "./subagent-tree.js";
 import { viewStylesheetHref } from "./view-css.js";
@@ -669,7 +670,7 @@ export default function mount(root, opts) {
     state.status = "connecting";
     renderFooter();
     const url = `${apiBase}/agent/sessions/${encodeURIComponent(sessionId)}/stream`;
-    es = new EventSource(url, { withCredentials: true });
+    es = openEventStream(url);
     const types = [
       "plan.update",
       "tool.call",

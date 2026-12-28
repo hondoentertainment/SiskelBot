@@ -86,6 +86,8 @@ async function resolveAuth(request, deps) {
     // ignore
   }
 
+  if (process.env.API_KEY) return null;
+
   // If auth isn't configured at all, allow as anonymous. This matches
   // lib/auth.js userAuth semantics.
   try {
