@@ -186,11 +186,20 @@ export function bootstrap(rootId = "sb-root") {
  * the first .subscribe() call. Exposes the same surface views need.
  */
 function createLazyRealtime(url) {
+  async function urlWithToken() {
+    const headers = globalThis.SiskelApiKey?.headersFor("/api/v1/ws-token") || {};
+    if (Object.keys(headers).length === 0) return url;
+    const res = await fetch("/api/v1/ws-token", { credentials: "same-origin" });
+    if (!res.ok) throw new Error(`ws-token returned ${res.status}`);
+    const { token } = await res.json();
+    return `${url}?token=${encodeURIComponent(token)}`;
+  }
+
   let client = null;
   function ensure() {
     if (client) return client;
     try {
-      client = new RealtimeClient({ url });
+      client = new RealtimeClient({ url, getUrl: urlWithToken });
     } catch (err) {
       console.warn("[shell] RealtimeClient unavailable", err);
       // Stub so callers don't crash in environments without WebSocket.

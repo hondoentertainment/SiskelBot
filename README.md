@@ -255,7 +255,7 @@ Copy `.env.example` to `.env`:
 | `OLLAMA_URL` | `http://localhost:11434` | Ollama server URL |
 | `OPENAI_API_KEY` | -- | Required for OpenAI backend |
 | `PORT` | `3000` | Proxy port |
-| `API_KEY` | -- | Protects `/v1/chat/completions` |
+| `API_KEY` | -- | Protects chat and every `/api` route except public pages, share links and signed callbacks (see `lib/api-access.js`) |
 | `ADMIN_API_KEY` | -- | Protects `/admin` and `/api/admin/*` |
 | `USER_API_KEYS` | -- | Comma-separated `key:userId` pairs for user auth |
 | `SESSION_SECRET` | -- | Secret for session cookies (required for OAuth) |

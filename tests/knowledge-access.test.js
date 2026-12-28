@@ -94,10 +94,10 @@ test("v2 documents created by a user are listed for that user", async () => {
 });
 
 test("extract reads HTML by extension and reports a damaged PDF clearly", async () => {
-  const html = await request(app).post("/api/v1/documents/extract").attach("file", Buffer.from("<h1>Hours</h1><p>Open at nine</p>"), "hours.html");
+  const html = await request(app).post("/api/v1/documents/extract").set(as("alice-key")).attach("file", Buffer.from("<h1>Hours</h1><p>Open at nine</p>"), "hours.html");
   assert.equal(html.status, 200);
   assert.match(html.body.text, /Open at nine/);
-  const bad = await request(app).post("/api/v1/documents/extract").attach("file", Buffer.from("%PDF-1.4 nope"), "bad.pdf");
+  const bad = await request(app).post("/api/v1/documents/extract").set(as("alice-key")).attach("file", Buffer.from("%PDF-1.4 nope"), "bad.pdf");
   assert.equal(bad.status, 422);
   assert.equal(bad.body.code, "EXTRACT_FAILED");
 });

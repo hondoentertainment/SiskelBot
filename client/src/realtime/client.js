@@ -37,6 +37,7 @@ const MAX_BACKOFF_MS = 30_000;
 /**
  * @typedef {object} RealtimeClientOptions
  * @property {string} url              Absolute or relative WS URL.
+ * @property {() => Promise<string>} [getUrl]  Resolves the URL before each connection, for one-time tokens.
  * @property {*} [wsCtor]              Optional WebSocket constructor (for tests).
  * @property {number} [heartbeatMs]    Heartbeat interval in ms (default 20000).
  * @property {(err: any) => void} [onError]
@@ -48,6 +49,8 @@ export class RealtimeClient {
   constructor(opts) {
     if (!opts || !opts.url) throw new Error("RealtimeClient: url is required");
     this.url = opts.url;
+    this._getUrl = opts.getUrl || null;
+    this._resolvingUrl = false;
     this._wsCtor =
       opts.wsCtor ||
       (typeof globalThis !== "undefined" ? globalThis.WebSocket : undefined);
@@ -72,11 +75,27 @@ export class RealtimeClient {
 
   connect() {
     if (this._closed) return;
-    if (this._ws) return;
+    if (this._ws || this._resolvingUrl) return;
     this._setState("connecting");
+    if (!this._getUrl) return this._open(this.url);
+    this._resolvingUrl = true;
+    this._getUrl().then(
+      (url) => {
+        this._resolvingUrl = false;
+        if (!this._closed) this._open(url);
+      },
+      (err) => {
+        this._resolvingUrl = false;
+        this._onError(err);
+        if (!this._closed) this._scheduleReconnect();
+      },
+    );
+  }
+
+  _open(url) {
     let ws;
     try {
-      ws = new this._wsCtor(this.url);
+      ws = new this._wsCtor(url);
     } catch (err) {
       this._onError(err);
       this._scheduleReconnect();
