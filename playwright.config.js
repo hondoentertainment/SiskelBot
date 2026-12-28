@@ -22,7 +22,7 @@ export default defineConfig({
     {
       name: "ui",
       testMatch:
-        /\b(client|admin|eval|spa-shell|agent-run|replay-share|pricing-page|landing-page)\.spec\.js$/,
+        /\b(client|admin|eval|spa-shell|agent-run|replay-share|pricing-page|landing-page|documents-chat)\.spec\.js$/,
       use: {
         browserName: "chromium",
       },

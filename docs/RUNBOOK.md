@@ -1406,7 +1406,7 @@ SiskelBot is a Progressive Web App with offline support.
 
 ### Service worker caches
 
-- **App shell (`siskelbot-v1`):** index.html, manifest, icons, CDN scripts (DOMPurify, marked).
+- **App shell (`siskelbot-v4`):** index.html, manifest, icons, bundled scripts (DOMPurify, marked).
 - **Conversations (`siskelbot-convos-v1`):** Recent conversation data; populated via `postMessage({ type: 'CACHE_CONVOS', payload })` from the page.
 
 ### Testing offline

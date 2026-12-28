@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
 import { validate } from "../lib/validate.js";
+import { collectCompletion } from "../lib/collect-completion.js";
 import { detectPromptInjection, sanitizeInput } from "../lib/prompt-guard.js";
 import { checkOutputSafety } from "../lib/output-guard.js";
 import { inputModerationMiddleware, checkOutput } from "../lib/safety-gate.js";
@@ -229,6 +230,7 @@ export default function mountChatRoutes(app, deps) {
         }
         res.setHeader("X-Active-Adapter", activeAdapter.id);
       }
+      if (req.body?.stream === false) collectCompletion(res, model);
 
       const agentMode = req.body?.agentMode === true;
       const swarmMode = req.body?.swarmMode === true;
@@ -594,7 +596,7 @@ export default function mountChatRoutes(app, deps) {
       if (USAGE_ALERT_TOKENS) {
         const totalInWindow = await getTotalTokensInWindow();
         if (totalInWindow >= USAGE_ALERT_TOKENS) {
-          res.setHeader("X-Usage-Alert", "1");
+          if (!res.headersSent) res.setHeader("X-Usage-Alert", "1");
           console.warn(`[usage] Budget alert: ${totalInWindow} tokens >= ${USAGE_ALERT_TOKENS}`);
         }
       }

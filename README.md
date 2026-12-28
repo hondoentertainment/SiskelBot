@@ -26,7 +26,7 @@ Ask questions about your documents. SiskelBot answers from your notes and can ci
                    +----------------+----------------+
                    |                |                 |
           +--------v------+ +------v-------+ +-------v--------+
-          | routes/ (37)  | | lib/ (145)   | | routes/v2/ (5) |
+          | routes/       | | lib/         | | routes/v2/     |
           | v1 API routes | | Core modules | | v2 API routes  |
           +--------+------+ +------+-------+ +-------+--------+
                    |                |                 |
@@ -50,7 +50,8 @@ Ask questions about your documents. SiskelBot answers from your notes and can ci
 - **Multi-backend** -- Ollama, vLLM, and OpenAI backends with automatic failover
 - **Agent mode** -- Single-agent tool-call loop with 21 built-in tools
 - **Swarm mode** -- Multi-specialist orchestration (researcher, executor, synthesizer)
-- **Knowledge base** -- Document storage, chunking, embeddings, semantic search
+- **Knowledge base** -- Add notes, PDF, Word, Excel, HTML, or text files and ask plain questions about them. Matching passages are ranked without needing embeddings, and each answer shows the passages it used. Semantic search with embeddings is optional.
+- **Private documents** -- When sign-in or API keys are configured, document routes need a caller, and each user has a separate store. Team workspaces share one.
 - **Knowledge graph** -- Automatic entity extraction and relationship mapping across documents
 - **Unified search** -- Inverted index search across conversations and knowledge
 - **Tool chaining** -- Multi-step tool pipelines without LLM round-trips
@@ -88,7 +89,7 @@ Ask questions about your documents. SiskelBot answers from your notes and can ci
 - **Desktop app** -- Electron wrapper for Windows, macOS, Linux
 - **CLI** -- 18 commands for chat, context, recipes, workspaces, and more
 - **VS Code extension** -- Editor integration
-- **143 tests** -- Unit, integration, e2e (Playwright), load, and eval tests
+- **Tests** -- About 8,000 unit and integration tests, plus e2e (Playwright), load, and eval tests
 
 ## Quick start
 
@@ -313,7 +314,7 @@ npm run eval:ci             # Eval sets in CI mode
 node --test tests/foo.test.js  # Single file
 ```
 
-143 test files: unit, integration, e2e (Playwright), load, and eval tests. Coverage enforced in CI via `c8` (50% lines, 45% functions, 40% branches, 50% statements).
+Unit, integration, e2e (Playwright), load, and eval tests. Coverage enforced in CI via `c8` (50% lines, 45% functions, 40% branches, 50% statements).
 
 ## Production (Vercel)
 
@@ -329,8 +330,8 @@ See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for full deployment guide including
 
 ```
 siskelbot/
-├── server.js              # Express streaming proxy (1,073 lines)
-├── routes/                # 37 route modules
+├── server.js              # Entry point (app lives in lib/server-configured-app.js)
+├── routes/                # Route modules (routes/index.js is the full list)
 │   ├── chat.js            # /v1/chat/completions
 │   ├── agent-sessions.js  # Durable agent sessions
 │   ├── analytics.js       # Real-time analytics
@@ -346,22 +347,22 @@ siskelbot/
 │   │   ├── documents.js
 │   │   ├── recipes.js
 │   │   └── workspaces.js
-│   └── ...                # 24 more route modules
-├── lib/                   # 145 core modules
+│   └── ...
+├── lib/                   # Core modules
 │   ├── agent-*.js         # Agent system (19 modules)
 │   ├── knowledge-*.js     # Knowledge and RAG (10 modules)
 │   ├── workspace-*.js     # Workspace management (10 modules)
 │   ├── eval-*.js          # Evaluation (7 modules)
 │   ├── audit-*.js         # Audit trail (4 modules)
 │   ├── storage-*.js       # Storage backends (5 modules)
-│   └── ...                # 90 more modules
+│   └── ...
 ├── client/                # Vanilla JS SPA (no build step)
 │   ├── index.html         # Chat UI
 │   ├── admin.html         # Admin dashboard
 │   ├── eval.html          # Eval runner
 │   └── marketplace.html   # Plugin marketplace
 ├── bin/                   # CLI (18 commands)
-├── tests/                 # 143 test files
+├── tests/                 # Unit, integration, and e2e tests
 ├── docs/                  # Operational docs
 ├── scripts/               # Utility scripts
 ├── plugins/               # Plugin packs and manifests
@@ -412,4 +413,4 @@ publishing instructions (npm + PyPI).
 
 ## License
 
-See [LICENSE](LICENSE) for details.
+No license file has been added yet, so all rights are reserved by default.

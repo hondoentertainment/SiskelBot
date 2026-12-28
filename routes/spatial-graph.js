@@ -19,6 +19,7 @@ import {
   getNeighborhood,
   pathBetween,
 } from "../lib/spatial-graph.js";
+import { resolveKnowledgeDir } from "../lib/knowledge-tenant.js";
 
 function parseTypes(raw) {
   if (!raw) return [];
@@ -65,6 +66,7 @@ export function mountSpatialGraphRoutes(app, deps) {
         const minDegree = parseIntQuery(req.query?.minDegree, 0);
 
         let graph = await buildSpatialGraph(req.params.workspaceId, {
+          dataDir: await resolveKnowledgeDir(req.userId, req.params.workspaceId),
           layout,
           iterations,
           seed,
@@ -127,7 +129,7 @@ export function mountSpatialGraphRoutes(app, deps) {
     async (req, res) => {
       try {
         const layout = parseLayout(req.query?.layout);
-        const graph = await buildSpatialGraph(req.params.workspaceId, { layout });
+        const graph = await buildSpatialGraph(req.params.workspaceId, { dataDir: await resolveKnowledgeDir(req.userId, req.params.workspaceId), layout });
         const stats = computeGraphStats(graph);
         return res.json({
           _version: 1,
@@ -150,7 +152,7 @@ export function mountSpatialGraphRoutes(app, deps) {
     async (req, res) => {
       try {
         const depth = parseIntQuery(req.query?.depth, 1);
-        const graph = await buildSpatialGraph(req.params.workspaceId, { layout: "force" });
+        const graph = await buildSpatialGraph(req.params.workspaceId, { dataDir: await resolveKnowledgeDir(req.userId, req.params.workspaceId), layout: "force" });
         const neighborhood = getNeighborhood(graph, req.params.nodeId, depth);
         if (neighborhood.nodes.length === 0) {
           return apiError(
@@ -189,7 +191,7 @@ export function mountSpatialGraphRoutes(app, deps) {
         if (!to || typeof to !== "string") {
           return apiError(res, 400, "INVALID_INPUT", "to is required");
         }
-        const graph = await buildSpatialGraph(req.params.workspaceId, { layout: "force" });
+        const graph = await buildSpatialGraph(req.params.workspaceId, { dataDir: await resolveKnowledgeDir(req.userId, req.params.workspaceId), layout: "force" });
         const path = pathBetween(graph, from, to);
         if (!path) {
           return res.json({

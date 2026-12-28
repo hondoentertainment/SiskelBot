@@ -6,10 +6,11 @@
  */
 import { handleMcpRequest, getMcpCapabilities } from "../lib/mcp-server.js";
 import { validate } from "../lib/validate.js";
+import { createKnowledgeAuth } from "../lib/knowledge-tenant.js";
 
 export function mountMcpRoutes(app, deps) {
   const {
-    apiKeyAuth,
+    chatAuth,
     requireScope,
     logRequest,
     apiError,
@@ -19,6 +20,8 @@ export function mountMcpRoutes(app, deps) {
     MODEL_PRESETS,
     rateLimit,
   } = deps;
+
+  const mcpAuth = createKnowledgeAuth({ chatAuth, apiError });
 
   const mcpRateLimiter = rateLimit({
     windowMs: 60_000,
@@ -48,7 +51,7 @@ export function mountMcpRoutes(app, deps) {
   const validateMcp = validate({ body: { method: "string" } });
 
   // POST /mcp — JSON-RPC endpoint
-  app.post("/mcp", mcpRateLimiter, apiKeyAuth, requireScope("write"), logRequest, validateMcp, async (req, res) => {
+  app.post("/mcp", mcpRateLimiter, mcpAuth, requireScope("write"), logRequest, validateMcp, async (req, res) => {
     try {
       const body = req.body;
 
@@ -101,13 +104,13 @@ export function mountMcpRoutes(app, deps) {
   });
 
   // Streamable HTTP clients probe GET /mcp. This server answers JSON-RPC on POST.
-  app.get("/mcp", mcpRateLimiter, apiKeyAuth, requireScope("read"), (req, res) => {
+  app.get("/mcp", mcpRateLimiter, mcpAuth, requireScope("read"), (req, res) => {
     res.setHeader("Allow", "POST");
     return apiError(res, 405, "METHOD_NOT_ALLOWED", "Use POST /mcp for JSON-RPC", "Send MCP requests as POST /mcp. Legacy SSE is available at GET /mcp/sse.");
   });
 
   // GET /mcp/sse — SSE transport for streaming MCP
-  app.get("/mcp/sse", mcpRateLimiter, apiKeyAuth, requireScope("read"), (req, res) => {
+  app.get("/mcp/sse", mcpRateLimiter, mcpAuth, requireScope("read"), (req, res) => {
     res.setHeader("Content-Type", "text/event-stream");
     res.setHeader("Cache-Control", "no-cache");
     res.setHeader("Connection", "keep-alive");

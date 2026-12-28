@@ -14,6 +14,7 @@ const out = `/**
  */
 import { executeChainToolsMeta } from "./tool-chaining.js";
 import { getWorkspaceKnowledgeGraph } from "./knowledge-graph-store.js";
+import { knowledgeDirForStorageUser } from "./knowledge-tenant.js";
 import { findRelatedReasoning, getReasoningChain } from "./reasoning-memory.js";
 import { executeConsensus } from "./agent-consensus.js";
 import { spawnSubagent } from "./spawn-subagent.js";

@@ -21,6 +21,7 @@ import {
   checkProviderHealth,
   listProviders,
 } from "../lib/decentralized-storage.js";
+import { resolveKnowledgeDir } from "../lib/knowledge-tenant.js";
 
 function mapErrorStatus(err) {
   const code = err?.code;
@@ -124,6 +125,7 @@ export function mountDecentralizedStorageRoutes(app, deps) {
         return apiError(res, 400, "INVALID_INPUT", "workspaceId is required");
       }
       const result = await archiveKnowledgeDocument(req.params.docId, workspaceId, {
+        dataDir: await resolveKnowledgeDir(req.userId, workspaceId),
         provider: body.provider,
         content: body.content,
         title: body.title,

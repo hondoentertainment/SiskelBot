@@ -8,7 +8,7 @@ function buildApp() {
   const app = express();
   app.use(express.json());
   mountMcpRoutes(app, {
-    apiKeyAuth: (_req, _res, next) => next(),
+    chatAuth: (_req, _res, next) => next(),
     requireScope: () => (_req, _res, next) => next(),
     logRequest: (_req, _res, next) => next(),
     apiError: (res, status, code, message, hint) => res.status(status).json({ error: message, code, hint }),

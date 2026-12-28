@@ -1,4 +1,4 @@
-const CACHE_NAME = "siskelbot-v3";
+const CACHE_NAME = "siskelbot-v4";
 const CONVOS_CACHE_NAME = "siskelbot-convos-v1";
 const CONVOS_PATH = "/__siskelbot-offline-convos__";
 const APP_ASSETS = [
@@ -8,14 +8,12 @@ const APP_ASSETS = [
   "/app.webmanifest",
   "/icon.svg",
   "/icon-maskable.svg",
+  "/third-party/purify-3.5.2.min.js",
+  "/third-party/marked-18.4.4.umd.js",
   "/js/offline-queue.js",
   "/js/agent-traces.js",
   "/js/stream-metrics.js",
   "/js/ws-reconnect.js"
-];
-const CDN_ASSETS = [
-  "https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js",
-  "https://cdn.jsdelivr.net/npm/marked/marked.min.js"
 ];
 
 function isLiveDataRequest(url) {
@@ -33,13 +31,6 @@ self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
     await cache.addAll(APP_ASSETS);
-    await Promise.all(CDN_ASSETS.map(async (url) => {
-      try {
-        const request = new Request(url, { mode: "no-cors" });
-        const response = await fetch(request);
-        await cache.put(request, response);
-      } catch (_) {}
-    }));
     self.skipWaiting();
   })());
 });
