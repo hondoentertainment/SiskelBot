@@ -101,3 +101,41 @@ test("a message queued offline stays queued until it is really sent", async ({ p
   await expect(badge).toBeHidden();
   expect(sent.messages.filter((m) => m.role === "user")).toHaveLength(1);
 });
+
+test("a failed replay leaves no trace in a cleared chat, or in one opened meanwhile", async ({ page, context }) => {
+  let release;
+  await page.route("**/v1/chat/completions", async (route) => {
+    await new Promise((resolve) => (release = resolve));
+    await route.fulfill({ status: 401, contentType: "application/json", body: '{"error":"Expired key"}' });
+  });
+  await page.goto("/");
+  const queue = async (text) => {
+    await context.setOffline(true);
+    await page.fill("#prompt", text);
+    await page.press("#prompt", "Enter");
+    await expect(page.locator("#offline-queue-badge")).toHaveText("(1 queued)");
+    await page.evaluate(() => clearHistory());
+  };
+  const reconnect = async () => {
+    release = null;
+    await context.setOffline(false);
+    await expect.poll(() => typeof release).toBe("function");
+  };
+
+  await queue("Remember the milk");
+  await reconnect();
+  release();
+  await expect(page.locator("#notice-text")).toContainText("Expired key");
+  await expect(page.locator("#chat-empty")).toBeVisible();
+
+  await context.setOffline(true);
+  await reconnect();
+  await page.evaluate(() => {
+    clearHistory();
+    addMessage("user", "From another chat");
+  });
+  release();
+  await expect(page.locator("#send")).toBeEnabled();
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await expect(page.locator(".message", { hasText: "From another chat" })).toBeVisible();
+});

@@ -6904,12 +6904,16 @@
       });
       SiskelOfflineQueue.initAutoReplay(async function (text) {
         promptInput.value = text;
+        const conversation = messages;
+        const count = messages.length;
         const shown = new Set(chatContainer.children);
         if ((await sendBtn.onclick()) === false) {
-          for (const el of [...chatContainer.children]) if (!shown.has(el)) el.remove();
-          syncChatChrome();
-          const last = messages.at(-1);
-          if (last?.role === 'user' && last.content === text) messages.pop();
+          await new Promise((resolve) => scheduleDom(resolve));
+          if (messages === conversation) {
+            messages.length = count;
+            for (const el of [...chatContainer.children]) if (!shown.has(el)) el.remove();
+            syncChatChrome();
+          }
           throw new Error('Queued message was not sent');
         }
       });
