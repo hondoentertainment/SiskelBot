@@ -74,7 +74,7 @@ export function mountV2RecipeRoutes(app, deps) {
         steps: Array.isArray(recipe.steps) ? recipe.steps : [],
         createdAt: new Date().toISOString(),
       };
-      const merged = await storage.mergeItems("recipes", workspace, [item], req.userId);
+      const merged = await storage.mergeItems("recipes", workspace, [item]);
       const out = merged.find((x) => x.id === id) || item;
       await logActivity(workspace, "recipe_added", req.userId || "anonymous", { recipeName: item.name, id: out.id });
       res.status(201).json(out);
@@ -88,7 +88,7 @@ export function mountV2RecipeRoutes(app, deps) {
   apiV2Route(app, "get", `${prefix}/:id`, ...mw, requireScope("read"), async (req, res) => {
     try {
       const workspace = sanitizeWorkspace(req.query?.workspace);
-      const item = await storage.getItem("recipes", req.params.id, workspace, req.userId);
+      const item = await storage.getItem("recipes", req.params.id, workspace);
       if (!item) return apiV2Error(res, 404, "NOT_FOUND", "Recipe not found");
       res.json(item);
     } catch (err) {
@@ -101,7 +101,7 @@ export function mountV2RecipeRoutes(app, deps) {
   apiV2Route(app, "post", `${prefix}/:id/run`, ...mw, requireScope("write"), async (req, res) => {
     try {
       const workspace = sanitizeWorkspace(req.body?.workspace || req.query?.workspace);
-      const result = await runRecipeNow(req.params.id, workspace, req.userId);
+      const result = await runRecipeNow(req.params.id, workspace);
       if (!result.ok) {
         return apiV2Error(res, 400, "RUN_FAILED", result.error || "Recipe execution failed");
       }

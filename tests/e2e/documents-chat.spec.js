@@ -56,3 +56,34 @@ for (const broken of ["context", "knowledge/index"]) {
     }
   });
 }
+
+test("a message queued offline stays queued until it is really sent", async ({ page, context }) => {
+  let working = false;
+  let sent;
+  let calls = 0;
+  await page.route("**/v1/chat/completions", async (route) => {
+    calls++;
+    sent = route.request().postDataJSON();
+    if (working) await route.fulfill({ contentType: "text/event-stream", body: reply("Got it.") });
+    else await route.fulfill({ status: 401, contentType: "application/json", body: '{"error":"Expired key"}' });
+  });
+  await page.goto("/");
+  const badge = page.locator("#offline-queue-badge");
+
+  await context.setOffline(true);
+  await page.fill("#prompt", "Remember the milk");
+  await page.press("#prompt", "Enter");
+  await expect(badge).toHaveText("(1 queued)");
+
+  await context.setOffline(false);
+  await expect(page.locator(".message.error-message")).toHaveCount(1);
+  await expect(badge).toHaveText("(1 queued)");
+  expect(calls).toBe(1);
+
+  working = true;
+  await context.setOffline(true);
+  await context.setOffline(false);
+  await expect(page.locator(".message.assistant").last()).toContainText("Got it.");
+  await expect(badge).toBeHidden();
+  expect(sent.messages.filter((m) => m.role === "user")).toHaveLength(1);
+});

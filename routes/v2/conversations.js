@@ -61,7 +61,7 @@ export function mountV2ConversationRoutes(app, deps) {
     try {
       const workspace = sanitizeWorkspace(req.query?.workspace);
       const { cursor, limit } = parsePagination(req.query);
-      const data = await storage.listItems("conversations", workspace);
+      const data = await storage.listItems("conversations", workspace, req.userId);
       const result = paginate(data, cursor, limit);
       res.json(result);
     } catch (err) {

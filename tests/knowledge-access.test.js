@@ -76,6 +76,15 @@ test("agent tools read the same store as the signed-in user", async () => {
   assert.doesNotMatch(other.content, /blue card/);
 });
 
+test("v2 conversations created by a user are listed for that user only", async () => {
+  const create = await request(app).post("/api/v2/conversations").set({ Authorization: "Bearer alice-key" }).send({ title: "Mine", messages: [] });
+  assert.equal(create.status, 201);
+  const titles = async (user) =>
+    (await request(app).get("/api/v2/conversations").set({ Authorization: `Bearer ${user}-key` })).body.items.map((c) => c.title);
+  assert.deepEqual(await titles("alice"), ["Mine"]);
+  assert.deepEqual(await titles("bob"), []);
+});
+
 test("v2 documents created by a user are listed for that user", async () => {
   const headers = { Authorization: "Bearer alice-key" };
   const created = await request(app).post("/api/v2/documents").set(headers).send({ title: "V2 note", content: "Hello" });
