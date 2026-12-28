@@ -31,3 +31,28 @@ test("a question finds the right passage and the answer shows its source", async
   expect(sent.messages[0].content).not.toContain("Soup");
   expect(Object.keys(sent.messages.at(-1)).sort()).toEqual(["content", "role"]);
 });
+
+for (const broken of ["context", "knowledge/index"]) {
+  test(`a document is kept nowhere when saving to ${broken} fails`, async ({ page }) => {
+    const title = `Unsaved ${broken.replace("/", " ")}`;
+    await page.route(`**/api/${broken}`, (route) =>
+      route.request().method() === "POST"
+        ? route.fulfill({ status: 500, contentType: "application/json", body: '{"error":"Disk full"}' })
+        : route.continue(),
+    );
+    await page.goto("/");
+    await page.click("#knowledge-toggle > summary");
+    await page.setInputFiles("#knowledge-file", {
+      name: `${title}.txt`,
+      mimeType: "text/plain",
+      buffer: Buffer.from("The zebra crossing opens in March."),
+    });
+    await expect(page.locator("#knowledge-status")).toContainText("Disk full");
+    for (const path of ["knowledge/list", "context"]) {
+      const res = await page.request.get(`/api/${path}?workspace=default`);
+      expect(res.ok()).toBe(true);
+      const { items } = await res.json();
+      expect(items.map((d) => d.title)).not.toContain(title);
+    }
+  });
+}

@@ -68,6 +68,16 @@ test("backend errors keep their status with stream: false", async () => {
   assert.equal(res.body.code, "BACKEND_ERROR");
 });
 
+for (const error of [{ message: "out of memory", type: "server_error" }, "out of memory"]) {
+  test(`a ${typeof error} error partway through a stream is not a success`, async () => {
+    respond = stream(delta({ content: "Half an ans" }), { error });
+    const res = await ask({ stream: false });
+    assert.equal(res.status, 502);
+    assert.match(res.headers["content-type"], /application\/json/);
+    assert.deepEqual(res.body, { error: "out of memory", code: "BACKEND_ERROR" });
+  });
+}
+
 test("streaming stays the default", async () => {
   respond = stream(delta({ content: "Hi" }));
   const res = await ask({});

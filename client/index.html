@@ -4841,8 +4841,6 @@
 
     async function saveDocument(title, content) {
       const workspace = getSelectedWorkspace();
-      const failure = await indexContextDoc({ title, content });
-      if (failure) throw new Error(failure);
       const res = await fetch('/api/context', getStorageFetchOptions({
         method: 'POST',
         body: JSON.stringify({ title, content, workspace }),
@@ -4852,11 +4850,16 @@
         throw new Error(data.error || 'Could not save document');
       }
       const saved = await res.json().catch(() => null);
+      const removeCopy = (id) =>
+        fetch(`/api/context/${encodeURIComponent(id)}?workspace=${encodeURIComponent(workspace)}`, getStorageFetchOptions({ method: 'DELETE' })).catch(() => {});
+      const failure = await indexContextDoc({ title, content });
+      if (failure) {
+        if (saved?.id) await removeCopy(saved.id);
+        throw new Error(failure);
+      }
       const docs = loadContextDocuments();
       const replaced = docs.filter((d) => String(d.title || '').trim() === title);
-      for (const old of replaced) {
-        fetch(`/api/context/${encodeURIComponent(old.id)}?workspace=${encodeURIComponent(workspace)}`, getStorageFetchOptions({ method: 'DELETE' })).catch(() => {});
-      }
+      for (const old of replaced) removeCopy(old.id);
       const kept = docs.filter((d) => !replaced.includes(d));
       kept.push({ id: saved?.id || crypto.randomUUID(), title, content, createdAt: new Date().toISOString() });
       saveContextDocuments(kept);

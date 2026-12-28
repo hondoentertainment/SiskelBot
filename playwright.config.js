@@ -14,7 +14,7 @@ export default defineConfig({
   projects: [
     {
       name: "api",
-      testMatch: /\b(health|chat|knowledge|conversations\.api|knowledge\.api|recipes\.api|workspaces\.api|webhooks\.api|mcp\.api|phase63-golden-path)\.spec\.js$/,
+      testMatch: /[\\/](health|chat|knowledge|conversations\.api|knowledge\.api|recipes\.api|workspaces\.api|webhooks\.api|mcp\.api|phase63-golden-path)\.spec\.js$/,
       use: {
         // API-only tests — no browser needed
       },
