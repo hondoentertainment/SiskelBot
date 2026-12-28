@@ -4851,11 +4851,11 @@
       }
       const saved = await res.json().catch(() => null);
       const removeCopy = (id) =>
-        fetch(`/api/context/${encodeURIComponent(id)}?workspace=${encodeURIComponent(workspace)}`, getStorageFetchOptions({ method: 'DELETE' })).catch(() => {});
+        fetch(`/api/context/${encodeURIComponent(id)}?workspace=${encodeURIComponent(workspace)}`, getStorageFetchOptions({ method: 'DELETE' })).then((r) => r.ok, () => false);
       const failure = await indexContextDoc({ title, content });
       if (failure) {
-        if (saved?.id) await removeCopy(saved.id);
-        throw new Error(failure);
+        const removed = saved?.id && (await removeCopy(saved.id));
+        throw new Error(removed ? failure : `${failure} It may still appear in your list after a reload.`);
       }
       const docs = loadContextDocuments();
       const replaced = docs.filter((d) => String(d.title || '').trim() === title);
@@ -6904,7 +6904,10 @@
       });
       SiskelOfflineQueue.initAutoReplay(async function (text) {
         promptInput.value = text;
+        const shown = new Set(chatContainer.children);
         if ((await sendBtn.onclick()) === false) {
+          for (const el of [...chatContainer.children]) if (!shown.has(el)) el.remove();
+          syncChatChrome();
           const last = messages.at(-1);
           if (last?.role === 'user' && last.content === text) messages.pop();
           throw new Error('Queued message was not sent');

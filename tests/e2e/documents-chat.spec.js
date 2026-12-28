@@ -57,6 +57,19 @@ for (const broken of ["context", "knowledge/index"]) {
   });
 }
 
+test("a failed cleanup is reported", async ({ page }) => {
+  const fail = (method) => (route) =>
+    route.request().method() === method
+      ? route.fulfill({ status: 500, contentType: "application/json", body: '{"error":"Disk full"}' })
+      : route.continue();
+  await page.route("**/api/knowledge/index", fail("POST"));
+  await page.route("**/api/context/*", fail("DELETE"));
+  await page.goto("/");
+  await page.click("#knowledge-toggle > summary");
+  await page.setInputFiles("#knowledge-file", { name: "Stuck.txt", mimeType: "text/plain", buffer: Buffer.from("Hello") });
+  await expect(page.locator("#knowledge-status")).toContainText("may still appear in your list");
+});
+
 test("a message queued offline stays queued until it is really sent", async ({ page, context }) => {
   let working = false;
   let sent;
@@ -76,7 +89,8 @@ test("a message queued offline stays queued until it is really sent", async ({ p
   await expect(badge).toHaveText("(1 queued)");
 
   await context.setOffline(false);
-  await expect(page.locator(".message.error-message")).toHaveCount(1);
+  await expect(page.locator("#notice-text")).toContainText("Expired key");
+  await expect(page.locator(".message")).toHaveCount(1);
   await expect(badge).toHaveText("(1 queued)");
   expect(calls).toBe(1);
 
