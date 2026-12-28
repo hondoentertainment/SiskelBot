@@ -100,6 +100,11 @@ test("a signed-in session passes and an install with no API_KEY stays open", asy
 test("open list ignores case and trailing slashes but not extra segments", () => {
   assert.equal(isOpenApiRoute("GET", "/v1/Marketplace/"), true);
   assert.equal(isOpenApiRoute("HEAD", "/status"), true);
+  assert.equal(isOpenApiRoute("GET", "/v1/status/incidents/inc_1"), true);
+  assert.equal(isOpenApiRoute("GET", "/status/enums"), true);
+  assert.equal(isOpenApiRoute("PUT", "/status/incidents/inc_1"), false);
+  assert.equal(isOpenApiRoute("POST", "/v1/alertmanager/webhook"), true);
+  assert.equal(isOpenApiRoute("POST", "/v1/issue-pickup/github"), true);
   assert.equal(isOpenApiRoute("GET", "/status/report"), false);
   assert.equal(isOpenApiRoute("POST", "/v1/marketplace/pack"), false);
   assert.equal(isOpenApiRoute("POST", "/v1/auth/webauthn/register/verify"), false);
