@@ -6445,6 +6445,8 @@
           }
 
           assistantSseStreaming = false;
+          // A queued frame would otherwise redraw the answer later and drop its check marks.
+          scheduleDom.flush?.();
           let meta = ttfb !== null ? `First token: ${ttfb}ms` : null;
           const swarmAgents = res.headers.get('X-Swarm-Agents');
           const swarmDuration = res.headers.get('X-Swarm-Duration-Ms');

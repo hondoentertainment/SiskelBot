@@ -115,3 +115,13 @@ test("a check that finishes after the chat or workspace changed keeps its own", 
   await page.evaluate(() => window.switchToConversation(window.loadConversations().find((c) => c.id !== "other").id));
   await expect(page.locator(".message.assistant").last().locator(".claim-mark.claim-unsupported")).toHaveCount(1);
 });
+
+test("marks stay when the check finishes before the last streamed frame is drawn", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.requestAnimationFrame = (fn) => setTimeout(() => fn(performance.now()), 300);
+  });
+  await askWithSavedResult(page);
+  await expect(page.locator(".answer-check")).toHaveCount(1);
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+  await expect(page.locator(".claim-mark")).toHaveCount(1);
+});
