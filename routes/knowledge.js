@@ -12,6 +12,8 @@ import {
   diffVersions,
 } from "../lib/document-versioning.js";
 import { checkStorageQuota } from "../lib/tenant-quotas.js";
+import { getDocumentById, loadDocuments } from "../lib/knowledge-store.js";
+import { checkAnswer } from "../lib/answer-check.js";
 import { createKnowledgeAuth, resolveKnowledgeDir } from "../lib/knowledge-tenant.js";
 
 export default function mountKnowledgeRoutes(app, deps) {
@@ -48,6 +50,7 @@ export default function mountKnowledgeRoutes(app, deps) {
 
   const knowledgeAuth = createKnowledgeAuth({ chatAuth, apiError });
 
+  const MAX_ANSWER_CHARS = 40_000;
   const KNOWLEDGE_MAX_DOC_BYTES = Number(process.env.KNOWLEDGE_MAX_DOC_BYTES) || 1024 * 1024;
 
   // POST /api/embeddings
@@ -192,6 +195,36 @@ export default function mountKnowledgeRoutes(app, deps) {
       res.json(result);
     } catch (err) {
       console.error("Knowledge list error:", err.message);
+      return apiError(res, 500, "INTERNAL_ERROR", err.message, "See docs/RUNBOOK.md for troubleshooting.");
+    }
+  });
+
+  apiRoute("post", "/knowledge/check-answer", storageRateLimiter, knowledgeAuth, requireScope("read"), logRequest, async (req, res) => {
+    try {
+      const { answer } = req.body || {};
+      if (typeof answer !== "string" || !answer.trim()) {
+        return apiError(res, 400, "INVALID_INPUT", "answer is required", "Send { answer, workspace }.");
+      }
+      if (answer.length > MAX_ANSWER_CHARS) {
+        return apiError(res, 400, "INVALID_INPUT", `answer is longer than ${MAX_ANSWER_CHARS} characters`, "Check a shorter answer.");
+      }
+      const workspace = sanitizeWorkspace(req.body.workspace);
+      const docs = await loadDocuments({ workspace, dataDir: await resolveKnowledgeDir(req.userId, workspace) });
+      res.json(checkAnswer(answer, docs));
+    } catch (err) {
+      console.error("Answer check error:", err.message);
+      return apiError(res, 500, "INTERNAL_ERROR", err.message, "See docs/RUNBOOK.md for troubleshooting.");
+    }
+  });
+
+  apiRoute("get", "/knowledge/documents/:id", storageRateLimiter, knowledgeAuth, requireScope("read"), logRequest, async (req, res) => {
+    try {
+      const workspace = sanitizeWorkspace(req.query?.workspace);
+      const doc = await getDocumentById({ id: req.params.id, workspace, dataDir: await resolveKnowledgeDir(req.userId, workspace) });
+      if (doc.error) return apiError(res, doc.code === "NOT_FOUND" ? 404 : 400, doc.code, doc.error, doc.hint);
+      res.json(doc);
+    } catch (err) {
+      console.error("Knowledge document error:", err.message);
       return apiError(res, 500, "INTERNAL_ERROR", err.message, "See docs/RUNBOOK.md for troubleshooting.");
     }
   });

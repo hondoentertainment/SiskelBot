@@ -53,6 +53,7 @@ Ask questions about your documents. SiskelBot answers from your notes and can ci
 - **Knowledge base** -- Add notes, PDF, Word, Excel, HTML, or text files and ask plain questions about them. Matching passages are ranked without needing embeddings, and each answer shows the passages it used. Semantic search with embeddings is optional.
 - **Private documents** -- When sign-in or API keys are configured, document routes need a caller, and each user has a separate store. Team workspaces share one.
 - **Knowledge graph** -- Automatic entity extraction and relationship mapping across documents
+- **Checked answers** -- Each statement in an answer is compared with your documents and links to the exact passage; differing numbers, names and opposites are flagged
 - **Unified search** -- Inverted index search across conversations and knowledge
 - **Tool chaining** -- Multi-step tool pipelines without LLM round-trips
 - **Workflow engine** -- DAG-based workflow execution with retries and status tracking
