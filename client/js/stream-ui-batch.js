@@ -6,22 +6,27 @@
   function createRafBatcher() {
     let scheduled = false;
     var pending = [];
-    return function batch(fn) {
+    function flush() {
+      var cbs = pending;
+      pending = [];
+      for (var i = 0; i < cbs.length; i++) {
+        try {
+          cbs[i]();
+        } catch (_) {}
+      }
+    }
+    function batch(fn) {
       pending.push(fn);
       if (!scheduled) {
         scheduled = true;
         requestAnimationFrame(function () {
           scheduled = false;
-          var cbs = pending;
-          pending = [];
-          for (var i = 0; i < cbs.length; i++) {
-            try {
-              cbs[i]();
-            } catch (_) {}
-          }
+          flush();
         });
       }
-    };
+    }
+    batch.flush = flush;
+    return batch;
   }
   global.SiskelRafBatcher = { create: createRafBatcher };
 })(typeof window !== "undefined" ? window : globalThis);
