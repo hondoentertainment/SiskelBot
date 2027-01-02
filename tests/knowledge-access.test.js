@@ -57,6 +57,20 @@ test("each user only sees their own documents", async () => {
   assert.deepEqual(theirs.body.snippets, []);
 });
 
+test("answers are checked, and documents opened, only within the caller's own store", async () => {
+  const check = (key) => request(app).post("/api/v1/knowledge/check-answer").set(as(key)).send({ answer: "The vault code is on the blue card." });
+  const mine = await check("alice-key");
+  assert.equal(mine.status, 200);
+  assert.equal(mine.body.claims[0].status, "supported");
+  const { id } = mine.body.claims[0].source;
+  const theirs = await check("bob-key");
+  assert.equal(theirs.body.claims[0].status, "unsupported");
+  assert.equal((await request(app).get(`/api/v1/knowledge/documents/${id}`).set(as("alice-key"))).body.title, "Alice notes");
+  assert.equal((await request(app).get(`/api/v1/knowledge/documents/${id}`).set(as("bob-key"))).status, 404);
+  assert.equal((await request(app).get(`/api/v1/knowledge/documents/${id}`)).status, 401);
+  assert.equal((await request(app).post("/api/v1/knowledge/check-answer").set(as("alice-key")).send({})).status, 400);
+});
+
 test("one user cannot delete another user's document", async () => {
   await request(app).delete("/api/v1/knowledge").query({ title: "Alice notes" }).set(as("bob-key"));
   assert.deepEqual(await titles(as("alice-key")), ["Alice notes"]);

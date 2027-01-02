@@ -207,6 +207,29 @@
     .message-sources details { margin: 0.25rem 0; }
     .message-sources summary { cursor: pointer; color: #93c5fd; overflow-wrap: anywhere; }
     .message-sources blockquote { margin: 0.35rem 0 0.5rem; padding: 0.4rem 0.7rem; border-left: 3px solid #475569; color: #cbd5e1; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 14rem; overflow-y: auto; }
+    .claim-mark { display: inline-block; margin: 0 0.15rem 0 0.25rem; padding: 0 0.35rem; min-height: 1.25rem; border: 1px solid; border-radius: 999px; background: transparent; font-size: 0.7rem; line-height: 1.1rem; font-weight: 600; cursor: pointer; vertical-align: 0.1em; }
+    .claim-mark::before { content: attr(data-mark); }
+    .claim-mark:focus-visible, .answer-check button:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+    .claim-supported { color: #86efac; border-color: #166534; }
+    .claim-differs { color: #fcd34d; border-color: #b45309; }
+    .claim-unsupported { color: #cbd5e1; border-color: #64748b; }
+    .claim-mark.claim-unsupported { border-style: dashed; }
+    .answer-check { margin-top: 0.6rem; padding-top: 0.5rem; border-top: 1px solid #334155; font-size: 0.8125rem; color: #cbd5e1; }
+    .answer-check summary { cursor: pointer; overflow-wrap: anywhere; }
+    .answer-check ol { list-style: none; margin: 0.5rem 0 0; padding: 0; display: grid; gap: 0.6rem; }
+    .answer-check li { overflow-wrap: anywhere; }
+    .answer-check-label { font-weight: 600; }
+    .answer-check li p { margin: 0.2rem 0 0; color: #94a3b8; }
+    .answer-check li button { margin-top: 0.25rem; padding: 0.2rem 0.5rem; font-size: 0.75rem; background: #334155; color: #f1f5f9; border: 0; border-radius: 4px; cursor: pointer; }
+    .answer-check-note { margin: 0.6rem 0 0; color: #94a3b8; }
+    #document-viewer { width: min(46rem, calc(100vw - 2rem)); max-height: 85vh; padding: 0; border: 1px solid #334155; border-radius: 8px; background: #0f172a; color: #e2e8f0; }
+    #document-viewer::backdrop { background: rgba(0,0,0,0.7); }
+    #document-viewer header { position: sticky; top: 0; display: flex; gap: 1rem; align-items: center; justify-content: space-between; padding: 0.75rem 1rem; background: #1e293b; border-bottom: 1px solid #334155; }
+    #document-viewer h2 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
+    #document-viewer header button { flex: none; }
+    #document-viewer .document-viewer-claim { margin: 0; padding: 0.75rem 1rem; background: #1e293b; color: #cbd5e1; font-size: 0.875rem; }
+    #document-viewer .document-viewer-text { padding: 1rem; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.9rem; line-height: 1.6; }
+    #document-viewer mark { background: #fde68a; color: #111827; padding: 0.1rem 0; scroll-margin: 8rem; }
     .message-meta {
       font-size: 0.7rem;
       color: #64748b;
@@ -2169,6 +2192,7 @@
   </main>
 
   <script src="/js/stream-ui-batch.js"></script>
+  <script src="/js/answer-check.js"></script>
   <script src="/js/agent-traces.js"></script>
   <script src="/js/stream-metrics.js"></script>
   <script type="module" src="/js/offline-queue.js"></script>
@@ -5008,6 +5032,7 @@
     const MAX_CONTEXT_CHARS = 6000;
     const MAX_PASSAGES = 6;
     let retrievedPassages = [];
+    let answerUsesDocuments = false;
 
     function toApiMessages(list) {
       return list.map(({ role, content }) => ({ role, content }));
@@ -5080,6 +5105,23 @@
       scrollToBottom();
     }
 
+    function renderSavedMessage(m) {
+      const el = addMessage(m.role, m.content, null);
+      renderSources(el, m.sources);
+      if (m.check) SiskelAnswerCheck.render(el, m.check, answerCheckOptions(m.check.workspace));
+    }
+
+    function answerCheckOptions(workspace) {
+      return { workspace, fetchOptions: getStorageFetchOptions };
+    }
+
+    async function checkAnswerAgainstDocuments(el, message) {
+      const check = await SiskelAnswerCheck.check(el, answerCheckOptions(getSelectedWorkspace()));
+      if (!check) return;
+      message.check = check;
+      if (messages.includes(message)) persistMessages();
+    }
+
     async function buildApiMessages(userPrompt) {
       let systemContent = getSystemPromptContent();
       const useRag = document.getElementById('context-use-rag')?.checked === true;
@@ -5089,6 +5131,7 @@
       const contextBlock = !useDocuments ? '' : retrievedPassages.length
         ? retrievedPassages.map((p) => `[${p.title}]\n${p.snippet}`).join('\n\n')
         : documentOverview();
+      answerUsesDocuments = Boolean(contextBlock);
       if (contextBlock) {
         const rules = 'Use the document passages below when they help. After each fact you take from a document, cite its title in square brackets, for example [Parking]. If the passages do not answer the question, say so, and do not guess what a document says.';
         systemContent = (systemContent ? systemContent + '\n\n' : '') + rules + '\n\nDocuments:\n' + contextBlock;
@@ -5211,7 +5254,7 @@
       conversationMeta.tags = Array.isArray(conv.tags) ? [...conv.tags] : [];
       currentConversationId = conv.id;
       while (chatContainer.firstChild) chatContainer.removeChild(chatContainer.firstChild);
-      messages.forEach(m => renderSources(addMessage(m.role, m.content, null), m.sources));
+      messages.forEach(renderSavedMessage);
       updatePinTagUI();
       persistMessages();
       syncChatChrome();
@@ -6433,9 +6476,12 @@
           }
 
           const sources = pickSources(content, retrievedPassages);
-          messages.push(sources ? { role: 'assistant', content: content, sources } : { role: 'assistant', content: content });
+          const reply = { role: 'assistant', content: content };
+          if (sources) reply.sources = sources;
+          messages.push(reply);
           renderSources(assistantEl, sources);
           persistMessages();
+          if (answerUsesDocuments && content) checkAnswerAgainstDocuments(assistantEl, reply);
           setConnectionStatus(window.SiskelI18n && SiskelI18n.t ? SiskelI18n.t('status.ready') : 'Ready');
           if (typeof haptic === 'function') haptic('success');
           if (autoSpeakCheckbox?.checked && content?.trim() && content !== '(No response)' && content !== '(Cancelled)') {
@@ -6529,7 +6575,7 @@
       messages = stored.messages.filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string');
       conversationMeta.pinned = !!stored.pinned;
       conversationMeta.tags = Array.isArray(stored.tags) ? [...stored.tags] : [];
-      messages.forEach(m => renderSources(addMessage(m.role, m.content, null), m.sources));
+      messages.forEach(renderSavedMessage);
       updatePinTagUI();
       persistMessages();
       updateBranchIndicator();
@@ -6598,7 +6644,7 @@
           conversationMeta.pinned = pinned;
           conversationMeta.tags = tags;
           while (chatContainer.firstChild) chatContainer.removeChild(chatContainer.firstChild);
-          messages.forEach(m => renderSources(addMessage(m.role, m.content, null), m.sources));
+          messages.forEach(renderSavedMessage);
           updatePinTagUI();
           persistMessages();
           syncChatChrome();
