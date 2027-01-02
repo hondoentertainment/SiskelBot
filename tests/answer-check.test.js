@@ -118,3 +118,19 @@ test("a large library is checked quickly", () => {
   assert.ok(performance.now() - started < 10_000);
   console.log(`checked in ${Math.round(performance.now() - started)} ms`);
 });
+
+test("a minus sign counts, and a written-out number must be in the documents", () => {
+  const status = (claim, content) => checkAnswer(claim, [{ id: "d", title: "Notes", content }]).claims[0].status;
+  for (const [claim, content, expected] of [
+    ["Revenue was $20 million.", "Revenue was -$20 million.", "differs"],
+    ["Revenue was -$20 million.", "Revenue was $-20 million.", "supported"],
+    ["The freezer stays at 18 degrees.", "The freezer stays at −18 degrees.", "differs"],
+    ["The freezer stays at minus 18 degrees.", "The freezer stays at -18 degrees.", "supported"],
+    ["Margin growth was 5%.", "Margin growth was -5%.", "differs"],
+    ["Store sales fell 5% in May.", "Store sales in May: -5%.", "supported"],
+    ["Store sales rose 5% in May.", "Store sales in May: -5%.", "differs"],
+    ["Children aged 5 to 10 enter free.", "Children aged 5-10 enter free.", "supported"],
+    ["Visitors may bring twenty bags.", "Visitors may bring bags.", "unsupported"],
+    ["Visitors may bring twenty bags.", "Visitors may bring 20 bags.", "supported"],
+  ]) assert.equal(status(claim, content), expected, `${claim} / ${content}`);
+});
