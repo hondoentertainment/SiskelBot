@@ -5032,7 +5032,7 @@
     const MAX_CONTEXT_CHARS = 6000;
     const MAX_PASSAGES = 6;
     let retrievedPassages = [];
-    let answerUsesDocuments = false;
+    let answerWorkspace = null;
 
     function toApiMessages(list) {
       return list.map(({ role, content }) => ({ role, content }));
@@ -5045,8 +5045,8 @@
       return (previous ? text + ' ' + previous.content : text).slice(0, 500);
     }
 
-    async function searchDocuments(q, semantic) {
-      const params = new URLSearchParams({ q, workspace: getSelectedWorkspace() });
+    async function searchDocuments(q, semantic, workspace) {
+      const params = new URLSearchParams({ q, workspace });
       if (semantic) params.set('semantic', '1');
       else {
         params.set('snippetLength', '900');
@@ -5061,12 +5061,12 @@
       }
     }
 
-    async function findPassages(userPrompt) {
+    async function findPassages(userPrompt, workspace) {
       const q = retrievalQuery(userPrompt);
       if (!q) return [];
       const useSemantic = document.getElementById('context-use-semantic')?.checked === true;
-      let found = useSemantic ? await searchDocuments(q, true) : [];
-      if (!found.length) found = await searchDocuments(q, false);
+      let found = useSemantic ? await searchDocuments(q, true, workspace) : [];
+      if (!found.length) found = await searchDocuments(q, false, workspace);
       return found.slice(0, MAX_PASSAGES).map((s) => ({ title: s.title || 'Untitled', snippet: s.snippet || '' }));
     }
 
@@ -5107,6 +5107,7 @@
 
     function renderSavedMessage(m) {
       const el = addMessage(m.role, m.content, null);
+      if (m.checkId) el.dataset.checkId = m.checkId;
       renderSources(el, m.sources);
       if (m.check) SiskelAnswerCheck.render(el, m.check, answerCheckOptions(m.check.workspace));
     }
@@ -5115,23 +5116,39 @@
       return { workspace, fetchOptions: getStorageFetchOptions };
     }
 
-    async function checkAnswerAgainstDocuments(el, message) {
-      const check = await SiskelAnswerCheck.check(el, answerCheckOptions(getSelectedWorkspace()));
+    async function checkAnswerAgainstDocuments(el, message, workspace) {
+      message.checkId = crypto.randomUUID();
+      persistMessages();
+      const check = await SiskelAnswerCheck.check(el, answerCheckOptions(workspace));
       if (!check) return;
-      message.check = check;
-      if (messages.includes(message)) persistMessages();
+      const isReply = (m) => m?.checkId === message.checkId;
+      // The reply may have been saved, or opened again, as a copy while the check ran.
+      const open = messages.find(isReply);
+      if (open) {
+        open.check = check;
+        persistMessages();
+        if (open !== message) {
+          const shown = chatContainer.querySelector(`[data-check-id="${message.checkId}"]`);
+          if (shown) SiskelAnswerCheck.render(shown, check, answerCheckOptions(workspace));
+        }
+      }
+      const list = loadConversations();
+      const saved = list.flatMap((c) => (Array.isArray(c?.messages) ? c.messages : [])).filter(isReply);
+      for (const m of saved) m.check = check;
+      if (saved.length) saveConversations(list);
     }
 
     async function buildApiMessages(userPrompt) {
+      const workspace = getSelectedWorkspace();
       let systemContent = getSystemPromptContent();
       const useRag = document.getElementById('context-use-rag')?.checked === true;
       const useKnowledge = document.getElementById('use-knowledge')?.checked !== false;
       const useDocuments = useRag || useKnowledge;
-      retrievedPassages = useDocuments ? await findPassages(userPrompt) : [];
+      retrievedPassages = useDocuments ? await findPassages(userPrompt, workspace) : [];
       const contextBlock = !useDocuments ? '' : retrievedPassages.length
         ? retrievedPassages.map((p) => `[${p.title}]\n${p.snippet}`).join('\n\n')
         : documentOverview();
-      answerUsesDocuments = Boolean(contextBlock);
+      answerWorkspace = contextBlock ? workspace : null;
       if (contextBlock) {
         const rules = 'Use the document passages below when they help. After each fact you take from a document, cite its title in square brackets, for example [Parking]. If the passages do not answer the question, say so, and do not guess what a document says.';
         systemContent = (systemContent ? systemContent + '\n\n' : '') + rules + '\n\nDocuments:\n' + contextBlock;
@@ -6481,7 +6498,7 @@
           messages.push(reply);
           renderSources(assistantEl, sources);
           persistMessages();
-          if (answerUsesDocuments && content) checkAnswerAgainstDocuments(assistantEl, reply);
+          if (answerWorkspace && content) checkAnswerAgainstDocuments(assistantEl, reply, answerWorkspace);
           setConnectionStatus(window.SiskelI18n && SiskelI18n.t ? SiskelI18n.t('status.ready') : 'Ready');
           if (typeof haptic === 'function') haptic('success');
           if (autoSpeakCheckbox?.checked && content?.trim() && content !== '(No response)' && content !== '(Cancelled)') {

@@ -1,5 +1,8 @@
 import { test, expect } from "@playwright/test";
 
+// A service worker's requests would bypass page.route.
+test.use({ serviceWorkers: "block" });
+
 const reply = (text) =>
   `data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: text } }] })}\n\ndata: [DONE]\n\n`;
 
@@ -73,4 +76,42 @@ test("the passage is still shown when the document is gone", async ({ page }) =>
   await page.locator(".claim-mark").click();
   await expect(page.locator("#document-viewer")).toContainText("removed or replaced");
   await expect(page.locator("#document-viewer mark")).toHaveText(FACT);
+});
+
+test("a check that finishes after the chat or workspace changed keeps its own", async ({ page }) => {
+  await askWithSavedResult(page);
+  await expect(page.locator(".claim-mark")).toHaveCount(1);
+
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  await page.unroute("**/api/knowledge/check-answer");
+  await page.route("**/api/knowledge/check-answer", async (route) => {
+    await held;
+    const claims = [{ start: 0, end: FACT.length, text: FACT, status: "unsupported" }];
+    await route.fulfill({ json: { claims, counts: { supported: 0, differs: 0, unsupported: 1 } } });
+  });
+  await page.route("**/v1/chat/completions", async (route) => {
+    await page.evaluate(() => {
+      const select = document.getElementById("workspace-select");
+      select.add(new Option("Other", "other"));
+      select.value = "other";
+    });
+    await route.fulfill({ contentType: "text/event-stream", body: reply(FACT) });
+  });
+  const checking = page.waitForRequest("**/api/knowledge/check-answer");
+  await page.fill("#prompt", "Does the gallery open every day?");
+  await page.press("#prompt", "Enter");
+  expect((await checking).postDataJSON().workspace).toBe("default");
+
+  await page.evaluate(() => {
+    window.saveConversations([{ id: "other", messages: [{ role: "user", content: "Hi" }] }]);
+    window.switchToConversation("other");
+  });
+  await expect(page.locator(".message.assistant")).toHaveCount(0);
+  release();
+  const savedCheck = () => page.evaluate(() => window.loadConversations().find((c) => c.id !== "other").messages.at(-1).check?.workspace);
+  await expect.poll(savedCheck).toBe("default");
+
+  await page.evaluate(() => window.switchToConversation(window.loadConversations().find((c) => c.id !== "other").id));
+  await expect(page.locator(".message.assistant").last().locator(".claim-mark.claim-unsupported")).toHaveCount(1);
 });
