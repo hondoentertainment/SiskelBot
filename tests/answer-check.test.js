@@ -130,6 +130,7 @@ test("a minus sign counts, and a written-out number must be in the documents", (
     ["Store sales fell 5% in May.", "Store sales in May: -5%.", "supported"],
     ["Store sales rose 5% in May.", "Store sales in May: -5%.", "differs"],
     ["Store sales fell 5% in May.", "Store sales in May were flat. Online returns: -5%.", "differs"],
+    ["Store sales fell 5% in May.", "Store sales in May\n-5%", "supported"],
     ["Children aged 5 to 10 enter free.", "Children aged 5-10 enter free.", "supported"],
     ["Visitors may bring twenty bags.", "Visitors may bring bags.", "unsupported"],
     ["Visitors may bring twenty bags.", "Visitors may bring 20 bags.", "supported"],
